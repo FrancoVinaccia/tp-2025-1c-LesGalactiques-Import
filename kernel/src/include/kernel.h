@@ -1,0 +1,20 @@
+#ifndef KERNEL_H_
+#define KERNEL_H_
+
+pthread_t server_cpu;
+pthread_t server_io;
+
+t_log* LOGGER_KERNEL;
+t_config* CONFIG_KERNEL;
+
+char* IP_MEMORIA;
+int PUERTO_MEMORIA;
+int PUERTO_ESCUCHA_DISPATCH;
+int PUERTO_ESCUCHA_INTERRUPT;
+int PUERTO_ESCUCHA_IO;
+char* ALGORITMO_PLANIFICACION;
+char* ALGORITMO_COLA_NEW;
+int TIEMPO_SUSPENSION;
+char* LOG_LEVEL;
+
+#endif /* KERNEL_H_ */

@@ -1,0 +1,11 @@
+{
+    "files.associations": {
+        "string.h": "c",
+        "readline.h": "c",
+        "stdlib.h": "c",
+        "dirent.h": "c",
+        "gestor.h": "c",
+        "netdb.h": "c",
+        "list.h": "c"
+    }
+}
