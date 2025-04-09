@@ -3,8 +3,7 @@
 // SERVIDORES.C
 t_log *logger_recibido;
 
-int iniciar_servidor(char* puerto, t_log* logger, char* ip, char* name)
-{
+int iniciar_servidor(char* puerto, t_log* logger, char* ip, char* name) {
 	logger_recibido = logger;
 	int socket_servidor;
 	struct addrinfo hints, *servinfo;
@@ -87,4 +86,58 @@ t_config* iniciar_config(char *file_name, char *name) {
 		exit(EXIT_FAILURE);
 	};
 	return nuevo_config;
+}
+
+
+int crear_conexion(char *ip, char *puerto) {
+	struct addrinfo hints;
+	struct addrinfo *server_info;
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_flags = AI_PASSIVE;
+
+	getaddrinfo(ip, puerto, &hints, &server_info);
+
+	// Ahora vamos a crear el socket.
+	int socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
+
+	// Ahora que tenemos el socket, vamos a conectarlo
+	int err = connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+
+    if(err == (-1)){
+		perror("Error al intentar conectarse al servidor");
+	}
+
+	freeaddrinfo(server_info);
+
+	return socket_cliente;
+}
+
+void liberar_socket(int socket) {
+	close(socket);
+}
+
+void enviar_handshake(int socket, op_code codigo) {
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+	
+    paquete->codigo_operacion = codigo;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = 0;
+    paquete->buffer->stream = NULL;
+
+    void *a_enviar = malloc(sizeof(op_code) + sizeof(uint32_t));
+    int offset = 0;
+
+    memcpy(a_enviar + offset, &(paquete->codigo_operacion), sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(a_enviar + offset, &(paquete->buffer->size), sizeof(uint32_t));
+
+    if (send(socket, a_enviar, offset, 0) == -1) {
+        perror("Error al enviar el handshake");
+    }
+
+    free(a_enviar);
+    //eliminar_paquete(paquete);
 }

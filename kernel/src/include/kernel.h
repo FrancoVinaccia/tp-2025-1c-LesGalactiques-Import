@@ -1,20 +1,39 @@
 #ifndef KERNEL_H_
 #define KERNEL_H_
 
-pthread_t server_cpu;
-pthread_t server_io;
+extern pthread_t hilo_server_dispatch;
+extern pthread_t hilo_server_interrupt;
+extern pthread_t hilo_server_io;
 
-t_log* LOGGER_KERNEL;
-t_config* CONFIG_KERNEL;
+extern t_log* LOGGER_KERNEL;
+extern t_config* CONFIG_KERNEL;
 
-char* IP_MEMORIA;
-int PUERTO_MEMORIA;
-int PUERTO_ESCUCHA_DISPATCH;
-int PUERTO_ESCUCHA_INTERRUPT;
-int PUERTO_ESCUCHA_IO;
-char* ALGORITMO_PLANIFICACION;
-char* ALGORITMO_COLA_NEW;
-int TIEMPO_SUSPENSION;
-char* LOG_LEVEL;
+extern char* IP_MEMORIA;
+extern char* PUERTO_MEMORIA;
+extern char* PUERTO_ESCUCHA_DISPATCH;
+extern char* PUERTO_ESCUCHA_INTERRUPT;
+extern char* PUERTO_ESCUCHA_IO;
+extern char* ALGORITMO_PLANIFICACION;
+extern char* ALGORITMO_COLA_NEW;
+extern int TIEMPO_SUSPENSION;
+extern char* LOG_LEVEL;
+extern char* IP_KERNEL;
+
+extern int socket_memoria;
+extern int socket_dispatch;
+extern int socket_interrupt;
+extern int socket_io;
+extern int socket_server_dispatch;
+extern int socket_server_interrupt;
+extern int socket_server_io;
+
+void inicializar_config(char*);
+bool iniciar_conexiones();
+void* escuchar_dispatch();
+void* escuchar_interrupt();
+void* escuchar_io();
+int server_escuchar(char*, int);
+void* procesar_conexion_kernel(void*);
+
 
 #endif /* KERNEL_H_ */

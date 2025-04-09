@@ -27,10 +27,37 @@
 * @return No devuelve nada
 */
 
+// Estructuras
+typedef struct {
+    t_log *log;
+    int fd;
+    char *server_name; 
+} t_procesar_conexion_args;
+
+typedef enum {
+    HANDSHAKE_KERNEL,
+    HANDSHAKE_DISPATCH,
+    HANDSHAKE_INTERRUPT,
+    HANDSHAKE_MEMORIA
+} op_code;
+
+typedef struct {
+	int size;
+	void* stream;
+} t_buffer;
+
+typedef struct {
+	op_code codigo_operacion;
+	t_buffer* buffer;
+} t_paquete;
+
+// Funciones
 int iniciar_servidor(char*, t_log* , char* , char* );
 int esperar_cliente(int, t_log*);
 void iterator(char*);
 t_log *iniciar_logger(char*, char*);
 t_config *iniciar_config(char*, char*);
+int crear_conexion(char*, char*);
+void enviar_handshake(int, op_code);
 
-#endif
+#endif //UTILS_HELLO_H_
