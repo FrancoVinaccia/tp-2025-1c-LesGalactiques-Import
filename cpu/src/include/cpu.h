@@ -1,0 +1,37 @@
+#ifndef CPU_H_
+#define CPU_H_
+
+extern pthread_t hilo_com_dispatch_kernel;
+extern pthread_t hilo_com_interrupt_kernel;
+extern pthread_t hilo_com_memoria;
+
+extern t_log* LOGGER_CPU;
+extern t_config* CONFIG_CPU;
+
+extern char* IP_MEMORIA;
+extern char* PUERTO_MEMORIA
+extern char* IP_KERNEL;
+extern char* PUERTO_KERNEL_DISPATCH;
+extern char* PUERTO_KERNEL_INTERRUPT;
+extern int ENTRADAS_TLB;
+extern char* REEMPLAZO_TLB;
+extern int ENTRADAS_CACHE;
+extern char* REEMPLAZO_CACHE;
+extern int RETARDO_CACHE;
+extern char* LOG_LEVEL;
+extern char* IP_CPU;
+
+extern int socket_dispatch_kernel;
+extern int socket_interrupt_kernel;
+extern int socket_memoria;
+
+void inicializar_config(char*);
+void iniciar_conexiones();
+void* manejar_comunicaciones_dispatch();
+void* manejar_comunicaciones_interrupt();
+void* manejar_comunicaciones_memoria();
+void manejar_comu_interrupt();
+void manejar_comu_dispatch();
+void manejar_comu_memoria();
+
+#endif //CPU_H_

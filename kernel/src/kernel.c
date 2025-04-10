@@ -62,7 +62,7 @@ void inicializar_config(char* arg){
 }
 
 void iniciar_conexiones() {
-    // Conectar a Memoria
+    // Conexion a Memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     if(socket_memoria < 0) {
         log_error(LOGGER_KERNEL, "No se pudo conectar con el módulo Memoria");

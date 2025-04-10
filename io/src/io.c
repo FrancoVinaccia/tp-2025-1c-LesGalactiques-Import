@@ -1,0 +1,75 @@
+#include "include/gestor.h"
+
+pthread_t hilo_comu_kernel;
+
+t_log* LOGGER_IO;
+t_config* CONFIG_IO;
+
+char* IP_KERNEL;
+char* PUERTO_KERNEL;
+char* LOG_LEVEL;
+
+int socket_kernel;
+
+int main(int argc, char* argv[]) {
+    log_info(LOGGER_CPU, "INICIANDO CPU \n");
+
+    iniciar_conexiones();
+
+    pthread_join(hilo_comu_kernel, NULL);
+
+    return 0;
+}
+
+void inicializar_config(char* arg){
+    char config_path[256];
+    strcpy(config_path, "../configs/");
+    strcat(config_path, arg);
+    strcat(config_path, ".config");
+
+    LOGGER_IO = iniciar_logger("io.log", "IO");
+    CONFIG_IO = iniciar_config(config_path, "IO");
+    
+    IP_KERNEL = config_get_string_value(CONFIG_IO, "IP_KERNEL");
+    PUERTO_KERNEL = config_get_string_value(CONFIG_IO, "PUERTO_KERNEL");
+    LOG_LEVEL = config_get_string_value(CONFIG_IO, "LOG_LEVEL");
+}
+
+void iniciar_conexiones() {
+    // Conexion a Kernel
+    socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
+    
+    if(socket_kernel < 0) {
+        log_error(LOGGER_IO, "No se pudo conectar con el módulo Kernel");
+        return;
+    }
+    enviar_handshake(socket_kernel, HANDSHAKE_IO);
+    // enviar_hanshake_io(socket_kernel, HANDSHAKE_IO, nombre_io);
+
+    // Iniciar Hilos
+    pthread_create(&hilo_comu_kernel, NULL, manejar_comunicacion_kernel, NULL);
+    pthread_detach(hilo_comu_kernel);
+}
+
+void* manejar_comunicaciones_kernel() {
+    manejar_comu_kernel();
+    return NULL;
+}
+
+void manejar_comu_kernel() {
+    op_code cod;
+    while (1) {
+        ssize_t bytes_recibidos = recv(socket_kernel, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_error(LOGGER_IO, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            // distintos opes codes que puede recibir de memoria
+            default:
+                log_warning(LOGGER_IO, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+}

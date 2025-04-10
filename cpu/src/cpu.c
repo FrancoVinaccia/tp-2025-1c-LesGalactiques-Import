@@ -1,0 +1,161 @@
+#include "include/gestor.h"
+
+pthread_t hilo_com_dispatch_kernel;
+pthread_t hilo_com_interrupt_kernel;
+pthread_t hilo_com_memoria;
+
+t_log* LOGGER_CPU;
+t_config* CONFIG_CPU;
+
+char* IP_MEMORIA;
+char* PUERTO_MEMORIA
+char* IP_KERNEL;
+char* PUERTO_KERNEL_DISPATCH;
+char* PUERTO_KERNEL_INTERRUPT;
+int ENTRADAS_TLB;
+char* REEMPLAZO_TLB;
+int ENTRADAS_CACHE;
+char* REEMPLAZO_CACHE;
+int RETARDO_CACHE;
+char* LOG_LEVEL;
+int socket_dispatch_kernel;
+int socket_interrupt_kernel;
+int socket_memoria;
+
+int main(int argc, char* argv[]) {
+    log_info(LOGGER_CPU, "INICIANDO CPU \n");
+
+    iniciar_conexiones();
+
+    pthread_join(hilo_com_dispatch_kernel, NULL);
+    pthread_join(hilo_com_interrupt_kernel, NULL);
+    pthread_join(hilo_com_memoria, NULL);
+
+    return 0;
+}
+
+void inicializar_config(char* arg) {
+    char config_path[256];
+    strcpy(config_path, "../configs/");
+    strcat(config_path, arg);
+    strcat(config_path, ".config");
+
+    LOGGER_CPU = iniciar_logger("cpu.log", "CPU");
+    CONFIG_CPU = iniciar_config(config_path, "CPU");
+
+    IP_MEMORIA = config_get_string_value(CONFIG_CPU, "IP_MEMORIA");
+    PUERTO_MEMORIA = config_get_string_value(CONFIG_CPU, "PUERTO_MEMORIA");
+    IP_KERNEL = config_get_string_value(CONFIG_CPU, "IP_KERNEL");
+    PUERTO_KERNEL_DISPATCH = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_DISPATCH");
+    PUERTO_KERNEL_INTERRUPT = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_INTERRUPT");
+    ENTRADAS_TLB = config_get_int_value(CONFIG_CPU, "ENTRADAS_TLB");
+    REEMPLAZO_CACHE = config_get_string_value(CONFIG_CPU, "REEMPLAZO_CACHE");
+    RETARDO_CACHE= config_get_int_value(CONFIG_CPU, "RETARDO_CACHE");
+    LOG_LEVEL = config_get_string_value(CONFIG_CPU, "LOG_LEVEL");
+
+}
+
+void iniciar_conexiones() {
+    // Conexion de dispatch a kernel
+    socket_dispatch_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    if(socket_dispatch_kernel < 0) {
+        log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de dispatch");
+        return;
+    }
+    enviar_handshake(socket_dispatch_kernel, HANDSHAKE_DISPATCH);
+
+    // Conexion de interrupt a kernel
+    socket_interrupt_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+    if(socket_interrupt_kernel < 0) {
+        log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de interrupt");
+        return;
+    }
+    enviar_handshake(socket_interrupt_kernel, HANDSHAKE_INTERRUPT);
+
+    // Conexion de memoria
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if(socket_memoria < 0) {
+        log_error(LOGGER_CPU, "Error al conectar con la memoria");
+        return;
+    }
+    enviar_handshake(socket_memoria, HANDSHAKE_MEMORIA);
+
+    // Iniciar Hilos
+    pthread_create(&hilo_com_dispatch_kernel, NULL, manejar_comunicaciones_dipatch, NULL);
+    pthread_detach(hilo_com_dispatch_kernel);
+
+    pthread_create(&hilo_com_interrupt_kernel, NULL, manejar_comunicaciones_interrupt, NULL);
+    pthread_detach(hilo_com_interrupt_kernel);
+
+    pthread_create(&hilo_com_memoria, NULL, manejar_comunicaciones_memoria, NULL);
+    pthread_detach(hilo_com_memoria);
+}
+
+void* manejar_comunicaciones_dispatch() {
+    manejar_comu_dispatch();
+    return NULL;
+}
+
+void* manejar_comunicaciones_interrupt() {
+    manejar_comu_interrupt();
+    return NULL;
+}
+
+void* manejar_comunicaciones_memoria() {
+    manejar_comu_memoria();
+    return NULL;
+}
+
+void manejar_comu_dispatch() {
+    op_code cod;
+    while (1) {
+        ssize_t bytes_recibidos = recv(socket_dispatch_kernel, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            // distintos opes codes que puede recibir de dispatch
+            default:
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+}
+
+void manejar_comu_interrupt() {
+    op_code cod;
+    while (1) {
+        ssize_t bytes_recibidos = recv(socket_interrupt_kernel, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            // distintos opes codes que puede recibir de interrupt
+            default:
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+}
+
+void manejar_comu_memoria() {
+    op_code cod;
+    while (1) {
+        ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            // distintos opes codes que puede recibir de memoria
+            default:
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+}
