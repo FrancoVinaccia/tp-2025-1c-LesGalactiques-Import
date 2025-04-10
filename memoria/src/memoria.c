@@ -1,0 +1,143 @@
+#include "include/gestor.h"
+
+pthread_t hilo_server;
+
+t_log* LOGGER_MEMORIA;
+t_config* CONFIG_MEMORIA;
+
+char* PUERTO_ESCUCHA;
+int TAM_MEMORIA;
+int TAM_PAGINA;
+int ENTRADAS_POR_TABLA;
+int CANTIDAD_NIVELES;
+int RETARDO_MEMORIA;
+char* PATH_SWAPFILE;
+int RETARDO_SWAP;
+char* LOG_LEVEL;
+char* DUMP_PATH;
+char* IP_MEMORIA;
+
+int socket_kernel;
+int socket_cpu;
+int socket_server;
+
+int main(int argc, char* argv[]) {
+
+    inicializar_config("memoria");
+    log_info(LOGGER_MEMORIA, "INICIANDO MEMORIA \n");
+
+    iniciar_conexiones();
+
+    pthread_exit(NULL);
+
+    return 0;
+}
+
+void inicializar_config(char* arg) {
+    char config_path[256];
+    strcpy(config_path, "../configs/");
+    strcat(config_path, arg);
+    strcat(config_path, ".config");
+
+    LOGGER_MEMORIA = iniciar_logger("memoria.log", "MEMORIA");
+    CONFIG_MEMORIA = iniciar_config(config_path, "MEMORIA");
+
+    PUERTO_ESCUCHA = config_get_string_value(CONFIG_MEMORIA, "PUERTO_ESCUCHA");
+    TAM_MEMORIA = config_get_int_value(CONFIG_MEMORIA, "TAM_MEMORIA");
+    TAM_PAGINA = config_get_int_value(CONFIG_MEMORIA, "TAM_PAGINA");
+    ENTRADAS_POR_TABLA = config_get_int_value(CONFIG_MEMORIA, "ENTRADAS_POR_TABLA");
+    CANTIDAD_NIVELES = config_get_int_value(CONFIG_MEMORIA, "CANTIDAD_NIVELES");
+    RETARDO_MEMORIA = config_get_int_value(CONFIG_MEMORIA, "RETARDO_MEMORIA");
+    PATH_SWAPFILE = config_get_string_value(CONFIG_MEMORIA, "PATH_SWAPFILE");
+    RETARDO_SWAP = config_get_int_value(CONFIG_MEMORIA, "RETARDO_SWAP");
+    LOG_LEVEL = config_get_string_value(CONFIG_MEMORIA, "LOG_LEVEL");
+    DUMP_PATH = config_get_string_value(CONFIG_MEMORIA, "DUMP_PATH");
+
+    IP_MEMORIA = config_get_string_value(CONFIG_MEMORIA, "IP_MEMORIA");
+}
+
+void iniciar_conexiones() {
+    // Servidor Memoria
+    socket_server = iniciar_servidor(PUERTO_ESCUCHA, LOGGER_MEMORIA, IP_MEMORIA, "MEMORIA");
+    if (socket_server == -1) {
+        log_error(LOGGER_MEMORIA, "No se pudo iniciar el servidor de Memoria.");
+        return;
+    }
+    log_info(LOGGER_MEMORIA, "Servidor memoria iniciado y escuchando en el puerto %s", PUERTO_ESCUCHA);
+
+    // Iniciar hilo de servidor
+    pthread_create(&hilo_server, NULL, escuchar_memoria, NULL);
+    pthread_detach(hilo_server);
+
+}
+
+void* escuchar_memoria() {
+    log_info(LOGGER_MEMORIA, "El hilo de escuchar_memoria ha iniciado");
+    while(server_escuchar()) {
+        log_info(LOGGER_MEMORIA, "Conexion procesada.");
+    }
+    log_warning(LOGGER_MEMORIA, "El servidor de memoria termino inesperadamente.");
+    return NULL;
+}
+
+int server_escuchar() {
+    while (1) {
+        int cliente_socket = esperar_cliente(socket_server, LOGGER_MEMORIA);
+
+        if (cliente_socket == -1) {
+            log_warning(LOGGER_MEMORIA, "[%s] Error al aceptar conexion. Reintentando...", "MEMORIA");
+            continue;
+        }
+
+        pthread_t hilo_cliente;
+        t_procesar_conexion_args *args = malloc(sizeof(t_procesar_conexion_args));
+        if (!args) {
+            log_error(LOGGER_MEMORIA, "[%s] Error al asignar memoria para las conexiones.", "MEMORIA");
+            close(cliente_socket);
+            continue;
+        }
+
+        args->log = LOGGER_MEMORIA;
+        args->fd = cliente_socket;
+        args->server_name = strdup("MEMORIA");
+
+        if (pthread_create(&hilo_cliente, NULL, procesar_conexion_memoria, (void*)args) != 0) {
+            log_error(LOGGER_MEMORIA, "[%s] Error al crear hilo para cliente.", "MEMORIA");
+            
+            free(args);
+            close(cliente_socket);
+            continue;
+        }
+
+        pthread_detach(hilo_cliente);
+        log_info(LOGGER_MEMORIA, "[%s] Hilo creado para procesar la conexion.", "MEMORIA");
+    }
+    return 0; // Este punto no se alcanza debido al ciclo infinito.
+}
+
+void* procesar_conexion_memoria(void* void_args) {
+    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
+    int socket_cliente = args->fd;
+    free(args);
+
+    op_code cod;
+    while(1) {
+        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_warning(LOGGER_MEMORIA, "CLIENTE DESCONECTADO");
+            //terminar_cpu();
+            break;
+        }
+
+        switch(cod) {
+            case HANDSHAKE_KERNEL:
+                log_info(LOGGER_MEMORIA, "Hola Kernel");
+                break;
+            // distintos opes codes que puede recibir memoria de parte de cpu y kernel
+            default:
+                log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+    return NULL;
+}

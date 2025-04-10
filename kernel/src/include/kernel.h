@@ -1,6 +1,7 @@
 #ifndef KERNEL_H_
 #define KERNEL_H_
 
+extern pthread_t hilo_com_memoria;
 extern pthread_t hilo_server_dispatch;
 extern pthread_t hilo_server_interrupt;
 extern pthread_t hilo_server_io;
@@ -28,11 +29,13 @@ extern int socket_server_interrupt;
 extern int socket_server_io;
 
 void inicializar_config(char*);
-bool iniciar_conexiones();
+void iniciar_conexiones();
+void* manejar_comunicaciones_memoria();
 void* escuchar_dispatch();
 void* escuchar_interrupt();
 void* escuchar_io();
 int server_escuchar(char*, int);
+void manejar_comu_memoria();
 void* procesar_conexion_kernel(void*);
 
 

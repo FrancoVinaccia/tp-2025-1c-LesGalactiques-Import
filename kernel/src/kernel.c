@@ -1,5 +1,6 @@
 #include "include/gestor.h"
-/*
+
+pthread_t hilo_com_memoria;
 pthread_t hilo_server_dispatch;
 pthread_t hilo_server_interrupt;
 pthread_t hilo_server_io;
@@ -8,10 +9,10 @@ t_log* LOGGER_KERNEL;
 t_config* CONFIG_KERNEL;
 
 char* IP_MEMORIA;
-int PUERTO_MEMORIA;
-int PUERTO_ESCUCHA_DISPATCH;
-int PUERTO_ESCUCHA_INTERRUPT;
-int PUERTO_ESCUCHA_IO;
+char* PUERTO_MEMORIA;
+char* PUERTO_ESCUCHA_DISPATCH;
+char* PUERTO_ESCUCHA_INTERRUPT;
+char* PUERTO_ESCUCHA_IO;
 char* ALGORITMO_PLANIFICACION;
 char* ALGORITMO_COLA_NEW;
 int TIEMPO_SUSPENSION;
@@ -25,16 +26,15 @@ int socket_io;
 int socket_server_dispatch;
 int socket_server_interrupt;
 int socket_server_io;
-*/
+
 int main(int argc, char* argv[]){
 
     inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
-    if (!iniciar_conexiones()) {
-        log_error(LOGGER_KERNEL, "No se pudieron establecer las conexiones necesarias.");
-        return -1;
-    }
+    iniciar_conexiones();
+
+    pthread_exit(NULL);
 
     return 0;
 }
@@ -51,7 +51,7 @@ void inicializar_config(char* arg){
     IP_MEMORIA = config_get_string_value(CONFIG_KERNEL, "IP_MEMORIA");
     PUERTO_MEMORIA = config_get_string_value(CONFIG_KERNEL, "PUERTO_MEMORIA");
     PUERTO_ESCUCHA_DISPATCH = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_DISPATCH");
-    PUERTO_ESCUCHA_INTERRUPT = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_INTERRUPT)");
+    PUERTO_ESCUCHA_INTERRUPT = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_INTERRUPT");
     PUERTO_ESCUCHA_IO = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_IO");
     ALGORITMO_PLANIFICACION = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_PLANIFICACION");
     ALGORITMO_COLA_NEW = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_COLA_NEW");
@@ -61,40 +61,43 @@ void inicializar_config(char* arg){
     IP_KERNEL = config_get_string_value(CONFIG_KERNEL, "IP_KERNEL");
 }
 
-bool iniciar_conexiones() {
+void iniciar_conexiones() {
     // Conectar a Memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     if(socket_memoria < 0) {
         log_error(LOGGER_KERNEL, "No se pudo conectar con el módulo Memoria");
-        return false;
+        return;
     }
     enviar_handshake(socket_memoria, HANDSHAKE_KERNEL);
 
     // Servidor Dispatch
     socket_server_dispatch = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, LOGGER_KERNEL, IP_KERNEL, "KERNEL_DISPATCH");
     if (socket_server_dispatch == -1) {
-        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Memoria.");
-        return false;
+        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Kernel-Dispatch.");
+        return;
     }
-    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s", PUERTO_ESCUCHA_DISPATCH);
+    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA_DISPATCH);
 
     // Servidor Interrupt
-    socket_server_interrupt = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, LOGGER_KERNEL, IP_KERNEL, "KERNEL_DISPATCH");
+    socket_server_interrupt = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, LOGGER_KERNEL, IP_KERNEL, "KERNEL_INTERRUPT");
     if (socket_server_interrupt == -1) {
-        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Memoria.");
-        return false;
+        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Kernel-Interrupt.");
+        return;
     }
-    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s", PUERTO_ESCUCHA_INTERRUPT);
+    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA_INTERRUPT);
 
     // Servidor Io
-    socket_server_io = iniciar_servidor(PUERTO_ESCUCHA_IO, LOGGER_KERNEL, IP_KERNEL, "KERNEL_DISPATCH");
+    socket_server_io = iniciar_servidor(PUERTO_ESCUCHA_IO, LOGGER_KERNEL, IP_KERNEL, "KERNEL_IO");
     if (socket_server_io == -1) {
-        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Memoria.");
-        return false;
+        log_error(LOGGER_KERNEL, "No se pudo iniciar el servidor de Kernel-Io.");
+        return;
     }
-    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s", PUERTO_ESCUCHA_IO);
+    log_info(LOGGER_KERNEL, "Servidor kernel iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA_IO);
 
-    // Iniciar hilos de servidores
+    // Iniciar hilos
+    pthread_create(&hilo_com_memoria, NULL, manejar_comunicaciones_memoria, NULL);
+    pthread_detach(hilo_com_memoria);
+
     pthread_create(&hilo_server_dispatch, NULL, escuchar_dispatch, NULL);
     pthread_detach(hilo_server_dispatch);
 
@@ -103,8 +106,11 @@ bool iniciar_conexiones() {
 
     pthread_create(&hilo_server_io, NULL, escuchar_io, NULL);
     pthread_detach(hilo_server_io);
+}
 
-    return true;
+void* manejar_comunicaciones_memoria() {
+    manejar_comu_memoria();
+    return NULL; 
 }
 
 void* escuchar_dispatch() {
@@ -182,6 +188,24 @@ int server_escuchar(char *server_name, int server_socket) {
     return 0; // Este punto no se alcanza debido al ciclo infinito.
 }
 
+void manejar_comu_memoria() {
+    op_code cod;
+    while (1) {
+        ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_error(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            // distintos opes codes que puede recibir de memoria
+            default:
+                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido: %d", cod);
+                break;
+        }
+    }
+}
+
 void* procesar_conexion_kernel(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
@@ -197,9 +221,9 @@ void* procesar_conexion_kernel(void* void_args) {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir kernel
+            // distintos opes codes que puede recibir kernel de parte de io y cpu
             default:
-                log_warning(LOGGER_KERNEL, "Código de operación desconocido: %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido: %d", cod);
                 break;
         }
     }
