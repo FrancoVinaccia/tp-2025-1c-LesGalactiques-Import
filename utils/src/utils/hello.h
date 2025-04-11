@@ -38,7 +38,9 @@ typedef enum {
     HANDSHAKE_KERNEL,
     HANDSHAKE_DISPATCH,
     HANDSHAKE_INTERRUPT,
-    HANDSHAKE_MEMORIA
+    HANDSHAKE_MEMORIA,
+    HANDSHAKE_CPU,
+    HANDSHAKE_IO
 } op_code;
 
 typedef struct {

@@ -9,7 +9,7 @@ extern t_log* LOGGER_CPU;
 extern t_config* CONFIG_CPU;
 
 extern char* IP_MEMORIA;
-extern char* PUERTO_MEMORIA
+extern char* PUERTO_MEMORIA;
 extern char* IP_KERNEL;
 extern char* PUERTO_KERNEL_DISPATCH;
 extern char* PUERTO_KERNEL_INTERRUPT;

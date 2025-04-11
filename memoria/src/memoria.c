@@ -133,7 +133,9 @@ void* procesar_conexion_memoria(void* void_args) {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_MEMORIA, "Hola Kernel");
                 break;
-            // distintos opes codes que puede recibir memoria de parte de cpu y kernel
+            case HANDSHAKE_CPU:
+                log_info(LOGGER_MEMORIA, "Hola CPU");
+                break;
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido: %d", cod);
                 break;

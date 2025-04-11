@@ -221,7 +221,14 @@ void* procesar_conexion_kernel(void* void_args) {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir kernel de parte de io y cpu
+            case HANDSHAKE_IO:
+                log_info(LOGGER_KERNEL, "Handshake IO recibido");
+            case HANDSHAKE_INTERRUPT:
+                log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
+                break;
+            case HANDSHAKE_DISPATCH:
+                log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
+                break;
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido: %d", cod);
                 break;

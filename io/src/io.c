@@ -12,7 +12,8 @@ char* LOG_LEVEL;
 int socket_kernel;
 
 int main(int argc, char* argv[]) {
-    log_info(LOGGER_CPU, "INICIANDO CPU \n");
+    inicializar_config("io");
+    log_info(LOGGER_IO, "INICIANDO IO \n");
 
     iniciar_conexiones();
 
@@ -47,7 +48,7 @@ void iniciar_conexiones() {
     // enviar_hanshake_io(socket_kernel, HANDSHAKE_IO, nombre_io);
 
     // Iniciar Hilos
-    pthread_create(&hilo_comu_kernel, NULL, manejar_comunicacion_kernel, NULL);
+    pthread_create(&hilo_comu_kernel, NULL, manejar_comunicaciones_kernel, NULL);
     pthread_detach(hilo_comu_kernel);
 }
 

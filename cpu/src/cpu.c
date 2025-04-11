@@ -8,7 +8,7 @@ t_log* LOGGER_CPU;
 t_config* CONFIG_CPU;
 
 char* IP_MEMORIA;
-char* PUERTO_MEMORIA
+char* PUERTO_MEMORIA;
 char* IP_KERNEL;
 char* PUERTO_KERNEL_DISPATCH;
 char* PUERTO_KERNEL_INTERRUPT;
@@ -23,6 +23,7 @@ int socket_interrupt_kernel;
 int socket_memoria;
 
 int main(int argc, char* argv[]) {
+    inicializar_config("cpu");
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
     iniciar_conexiones();
@@ -78,10 +79,10 @@ void iniciar_conexiones() {
         log_error(LOGGER_CPU, "Error al conectar con la memoria");
         return;
     }
-    enviar_handshake(socket_memoria, HANDSHAKE_MEMORIA);
+    enviar_handshake(socket_memoria, HANDSHAKE_CPU);
 
     // Iniciar Hilos
-    pthread_create(&hilo_com_dispatch_kernel, NULL, manejar_comunicaciones_dipatch, NULL);
+    pthread_create(&hilo_com_dispatch_kernel, NULL,manejar_comunicaciones_dispatch , NULL);
     pthread_detach(hilo_com_dispatch_kernel);
 
     pthread_create(&hilo_com_interrupt_kernel, NULL, manejar_comunicaciones_interrupt, NULL);
