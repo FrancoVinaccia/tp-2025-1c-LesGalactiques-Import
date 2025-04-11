@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
 
     iniciar_conexiones();
 
-    pthread_join(hilo_comu_kernel, NULL);
+    pthread_exit(NULL);
 
     return 0;
 }
@@ -67,9 +67,11 @@ void manejar_comu_kernel() {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir de memoria
+            case HANDSHAKE_KERNEL:
+                log_info(LOGGER_IO, "Hanshake Kernel recibido");
+                break;
             default:
-                log_warning(LOGGER_IO, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_IO, "Codigo de operacion desconocido (Kernel): %d", cod);
                 break;
         }
     }

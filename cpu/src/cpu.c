@@ -28,9 +28,7 @@ int main(int argc, char* argv[]) {
 
     iniciar_conexiones();
 
-    pthread_join(hilo_com_dispatch_kernel, NULL);
-    pthread_join(hilo_com_interrupt_kernel, NULL);
-    pthread_join(hilo_com_memoria, NULL);
+    pthread_exit(NULL);
 
     return 0;
 }
@@ -117,9 +115,11 @@ void manejar_comu_dispatch() {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir de dispatch
+            case HANDSHAKE_KERNEL:
+                log_info(LOGGER_CPU, "Hanshake Kernel recibido");
+                break;
             default:
-                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
         }
     }
@@ -135,9 +135,11 @@ void manejar_comu_interrupt() {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir de interrupt
+            case HANDSHAKE_KERNEL:
+                log_info(LOGGER_CPU, "Hanshake Kernel recibido");
+                break;
             default:
-                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Interrupt): %d", cod);
                 break;
         }
     }
@@ -153,9 +155,11 @@ void manejar_comu_memoria() {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir de memoria
+            case HANDSHAKE_MEMORIA:
+                log_info(LOGGER_CPU, "Hanshake Memoria recibido");
+                break;
             default:
-                log_warning(LOGGER_CPU, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
     }

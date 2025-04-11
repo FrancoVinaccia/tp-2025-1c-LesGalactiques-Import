@@ -131,13 +131,15 @@ void* procesar_conexion_memoria(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_KERNEL:
-                log_info(LOGGER_MEMORIA, "Hola Kernel");
+                log_info(LOGGER_MEMORIA, "Hanshake Kernel recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
             case HANDSHAKE_CPU:
-                log_info(LOGGER_MEMORIA, "Hola CPU");
+                log_info(LOGGER_MEMORIA, "Hanshake Cpu recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
             default:
-                log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
     }

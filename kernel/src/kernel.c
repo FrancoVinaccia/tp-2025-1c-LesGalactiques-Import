@@ -198,9 +198,11 @@ void manejar_comu_memoria() {
         }
 
         switch(cod) {
-            // distintos opes codes que puede recibir de memoria
+            case HANDSHAKE_MEMORIA:
+                log_info(LOGGER_KERNEL, "Handshake Memoria recibido");
+                break;
             default:
-                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
     }
@@ -223,14 +225,18 @@ void* procesar_conexion_kernel(void* void_args) {
         switch(cod) {
             case HANDSHAKE_IO:
                 log_info(LOGGER_KERNEL, "Handshake IO recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
+                break;
             case HANDSHAKE_INTERRUPT:
                 log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
             case HANDSHAKE_DISPATCH:
                 log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
             default:
-                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido: %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
     }
