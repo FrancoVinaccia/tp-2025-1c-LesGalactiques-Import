@@ -228,8 +228,11 @@ void* procesar_conexion_kernel(void* void_args) {
                 char* nombre_io = recibir_nombre_io(socket_cliente);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
+                t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
+                pcb->pid = 1;
 
                 enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
+                enviar_peticion_io(socket_cliente, PETICION_IO, pcb, 15);
                 break;
 
             case HANDSHAKE_INTERRUPT:
@@ -241,7 +244,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
-                
+
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;

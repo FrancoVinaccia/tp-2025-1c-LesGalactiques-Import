@@ -12,6 +12,11 @@ extern char* LOG_LEVEL;
 
 extern int socket_kernel;
 
+typedef struct {
+    uint32_t pid;
+    int tiempo_usleep;
+} t_pcb_io;
+
 void inicializar_config(char*);
 void iniciar_conexiones(char*);
 void* manejar_comunicaciones_kernel();

@@ -28,6 +28,10 @@ extern int socket_server_dispatch;
 extern int socket_server_interrupt;
 extern int socket_server_io;
 
+typedef struct{
+    uint32_t pid;
+} t_pcb_kernel;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
 void* manejar_comunicaciones_memoria();

@@ -17,3 +17,28 @@ void enviar_hanshake_io(int socket, op_code codigo, char* nombre_io) {
     }
     eliminar_paquete(paquete);
 }
+
+t_pcb_io* recibir_pcb_io(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_pcb_io* pcb_io = deserializar_pcb_io(paquete->buffer);
+    eliminar_paquete(paquete);
+    return pcb_io;
+}
+
+t_pcb_io* deserializar_pcb_io(t_buffer* buffer) {
+    t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io));
+    if(!pcb_io) {
+        log_error(LOGGER_IO, "Error al asignar espacio al pcb_io");
+        return NULL;
+    }
+
+    void* stream = buffer->stream;
+	int desplazamiento = 0;
+
+    memcpy(&pcb_io->pid, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&pcb_io->tiempo_usleep, stream + desplazamiento, sizeof(int));
+
+    return pcb_io;    
+}

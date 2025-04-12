@@ -75,9 +75,19 @@ void manejar_comu_kernel() {
         switch(cod) {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_IO, "Hanshake Kernel recibido");
+                
                 break;
+
+            case PETICION_IO:
+                // Recibe el pid y el tiempo
+                t_pcb_io* pcb_io = recibir_pcb_io(socket_kernel);
+                log_warning(LOGGER_IO, "Se recibio el proceso %d con %d segundos", pcb_io->pid, pcb_io->tiempo_usleep);
+
+                break;
+
             default:
                 log_warning(LOGGER_IO, "Codigo de operacion desconocido (Kernel): %d", cod);
+                
                 break;
         }
     }

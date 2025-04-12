@@ -20,3 +20,20 @@ char* deserializar_nombre_io(t_buffer* buffer) {
 
     return nombre_io;
 }
+
+void enviar_peticion_io(int socket, op_code codigo, t_pcb_kernel* pcb_kernel, int segundos) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+
+    paquete->buffer->size = sizeof(uint32_t) + sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pcb_kernel->pid ,sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + desplazamiento, &segundos, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar el pedido a IO");
+    }
+    eliminar_paquete(paquete);
+}
