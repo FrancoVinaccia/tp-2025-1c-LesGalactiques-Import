@@ -53,13 +53,20 @@ typedef struct {
 	t_buffer* buffer;
 } t_paquete;
 
-// Funciones
+// Funciones Conexiones
 int iniciar_servidor(char*, t_log* , char* , char* );
 int esperar_cliente(int, t_log*);
 void iterator(char*);
 t_log *iniciar_logger(char*, char*);
 t_config *iniciar_config(char*, char*);
 int crear_conexion(char*, char*);
+
+// Funciones Envio y Recibo de Paquetes
 void enviar_handshake(int, op_code);
+void crear_buffer(t_paquete *);
+t_paquete *crear_paquete_con_codigo_de_operacion(op_code);
+void eliminar_paquete(t_paquete*);
+t_paquete* recibir_paquete(int);
+int enviar_paquete(t_paquete *, int);
 
 #endif //UTILS_HELLO_H_

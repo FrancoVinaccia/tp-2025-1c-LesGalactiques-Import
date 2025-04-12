@@ -224,17 +224,24 @@ void* procesar_conexion_kernel(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_IO:
-                log_info(LOGGER_KERNEL, "Handshake IO recibido");
+            
+                char* nombre_io = recibir_nombre_io(socket_cliente);
+                
+                log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
+
                 enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
+
             case HANDSHAKE_INTERRUPT:
                 log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
+
             case HANDSHAKE_DISPATCH:
                 log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
+                
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;

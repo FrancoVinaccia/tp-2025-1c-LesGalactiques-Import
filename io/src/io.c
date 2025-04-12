@@ -12,10 +12,16 @@ char* LOG_LEVEL;
 int socket_kernel;
 
 int main(int argc, char* argv[]) {
+    if(argc != 2) {
+        printf("Parametros pasados incorrectamente \n");
+        return -1;
+    }
+
     inicializar_config("io");
     log_info(LOGGER_IO, "INICIANDO IO \n");
 
-    iniciar_conexiones();
+    char* nombre_io = argv[1];
+    iniciar_conexiones(nombre_io);
 
     pthread_exit(NULL);
 
@@ -36,7 +42,7 @@ void inicializar_config(char* arg){
     LOG_LEVEL = config_get_string_value(CONFIG_IO, "LOG_LEVEL");
 }
 
-void iniciar_conexiones() {
+void iniciar_conexiones(char* nombre_io) {
     // Conexion a Kernel
     socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
     
@@ -44,8 +50,8 @@ void iniciar_conexiones() {
         log_error(LOGGER_IO, "No se pudo conectar con el módulo Kernel");
         return;
     }
-    enviar_handshake(socket_kernel, HANDSHAKE_IO);
-    // enviar_hanshake_io(socket_kernel, HANDSHAKE_IO, nombre_io);
+
+    enviar_hanshake_io(socket_kernel, HANDSHAKE_IO, nombre_io);
 
     // Iniciar Hilos
     pthread_create(&hilo_comu_kernel, NULL, manejar_comunicaciones_kernel, NULL);

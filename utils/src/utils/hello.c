@@ -119,6 +119,7 @@ void liberar_socket(int socket) {
 	close(socket);
 }
 
+// Envio de paquetes 
 void enviar_handshake(int socket, op_code codigo) {
     t_paquete *paquete = malloc(sizeof(t_paquete));
 	
@@ -140,4 +141,85 @@ void enviar_handshake(int socket, op_code codigo) {
 
     free(a_enviar);
     //eliminar_paquete(paquete);
+}
+
+void crear_buffer(t_paquete *paquete) {
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = 0;
+	paquete->buffer->stream = NULL;
+}
+
+t_paquete *crear_paquete_con_codigo_de_operacion(op_code codigo) {
+	t_paquete *paquete = malloc(sizeof(t_paquete));
+	paquete->codigo_operacion = codigo;
+	crear_buffer(paquete);
+	return paquete;
+}
+
+t_paquete *recibir_paquete(int socket_cliente) {
+	t_paquete *paquete = malloc(sizeof(t_paquete));
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->stream = NULL;
+	paquete->buffer->size = 0;
+	paquete->codigo_operacion = 0;
+
+	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), 0) != sizeof(uint32_t))
+	{
+		printf("Error al recibir el tamanio del buffer\n");
+		return NULL;
+	}
+
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+
+	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) != paquete->buffer->size)
+	{
+		printf("Error al recibir el buffer\n");
+		return NULL;
+	}
+
+	return paquete;
+}
+
+int enviar_paquete(t_paquete *paquete, int socket_cliente) {
+    // Calcular el tamaño total del mensaje a enviar
+    size_t total_size = sizeof(op_code) + sizeof(int) + paquete->buffer->size;
+
+    // Asignar memoria para el buffer que se va a enviar
+    void *a_enviar = malloc(total_size);
+    if (a_enviar == NULL) {
+        perror("Error al asignar memoria para a_enviar");
+        return -1;
+    }
+
+    int offset = 0;
+
+    // Copiar el código de operación al inicio del buffer
+    memcpy(a_enviar + offset, &(paquete->codigo_operacion), sizeof(op_code));
+    offset += sizeof(op_code);
+
+    // Copiar el tamaño del buffer después del código de operación
+    memcpy(a_enviar + offset, &(paquete->buffer->size), sizeof(int));
+    offset += sizeof(int);
+
+    // Copiar el stream de datos al final del buffer
+    memcpy(a_enviar + offset, paquete->buffer->stream, paquete->buffer->size);
+
+    // Enviar el buffer a través del socket
+    ssize_t bytes_enviados = send(socket_cliente, a_enviar, total_size, 0);
+    if (bytes_enviados == -1)
+    {
+        perror("Error al enviar datos");
+		free(a_enviar);
+		return -1;
+    }
+
+    // Liberar la memoria asignada para a_enviar
+    free(a_enviar);
+	return 0;
+}
+
+void eliminar_paquete(t_paquete *paquete) {
+	free(paquete->buffer->stream);
+	free(paquete->buffer);
+	free(paquete);
 }

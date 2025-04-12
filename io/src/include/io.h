@@ -13,7 +13,7 @@ extern char* LOG_LEVEL;
 extern int socket_kernel;
 
 void inicializar_config(char*);
-void iniciar_conexiones();
+void iniciar_conexiones(char*);
 void* manejar_comunicaciones_kernel();
 void manejar_comu_kernel();
 
