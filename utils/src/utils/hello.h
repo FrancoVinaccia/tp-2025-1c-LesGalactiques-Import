@@ -41,7 +41,9 @@ typedef enum {
     HANDSHAKE_MEMORIA,
     HANDSHAKE_CPU,
     HANDSHAKE_IO,
-    PETICION_IO
+    PETICION_IO,
+    RESPUESTA_IO,
+    FIN_IO
 } op_code;
 
 typedef struct {
@@ -69,5 +71,8 @@ t_paquete *crear_paquete_con_codigo_de_operacion(op_code);
 void eliminar_paquete(t_paquete*);
 t_paquete* recibir_paquete(int);
 int enviar_paquete(t_paquete *, int);
+int recibir_entero(int);
+uint32_t recibir_pid(int);
+
 
 #endif //UTILS_HELLO_H_

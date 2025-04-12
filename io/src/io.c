@@ -11,6 +11,8 @@ char* LOG_LEVEL;
 
 int socket_kernel;
 
+bool esta_ocupado;
+
 int main(int argc, char* argv[]) {
     if(argc != 2) {
         printf("Parametros pasados incorrectamente \n");
@@ -79,9 +81,15 @@ void manejar_comu_kernel() {
                 break;
 
             case PETICION_IO:
-                // Recibe el pid y el tiempo
                 t_pcb_io* pcb_io = recibir_pcb_io(socket_kernel);
-                log_warning(LOGGER_IO, "Se recibio el proceso %d con %d segundos", pcb_io->pid, pcb_io->tiempo_usleep);
+
+                if(esta_ocupado) {
+                    enviar_respuesta_kernel(socket_kernel, RESPUESTA_IO, 0);
+                } else {
+                    enviar_respuesta_kernel(socket_kernel, RESPUESTA_IO, 1);
+                    esta_ocupado = true;
+                    se_va_a_zzz(pcb_io);
+                }
 
                 break;
 

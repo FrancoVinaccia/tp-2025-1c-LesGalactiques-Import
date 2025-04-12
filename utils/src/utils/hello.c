@@ -223,3 +223,26 @@ void eliminar_paquete(t_paquete *paquete) {
 	free(paquete->buffer);
 	free(paquete);
 }
+
+// 1 = true || 0 = false
+int recibir_entero(int socket) {
+	t_paquete* paquete = recibir_paquete(socket);
+	int entero;
+	void* stream = paquete->buffer->stream;
+
+	memcpy(&entero, stream, sizeof(int));
+	eliminar_paquete(paquete);
+
+	return entero;
+}
+
+uint32_t recibir_pid(int socket) {
+	t_paquete* paquete = recibir_paquete(socket);
+	uint32_t entero;
+	void* stream = paquete->buffer->stream;
+
+	memcpy(&entero, stream, sizeof(uint32_t));
+	eliminar_paquete(paquete);
+
+	return entero;
+}

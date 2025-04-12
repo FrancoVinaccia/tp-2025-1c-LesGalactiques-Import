@@ -27,12 +27,15 @@ int socket_server_dispatch;
 int socket_server_interrupt;
 int socket_server_io;
 
+sem_t sem_respuesta_io;
+
 int main(int argc, char* argv[]){
 
     inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
     iniciar_conexiones();
+    iniciar_kernel();
 
     pthread_exit(NULL);
 
@@ -106,6 +109,10 @@ void iniciar_conexiones() {
 
     pthread_create(&hilo_server_io, NULL, escuchar_io, NULL);
     pthread_detach(hilo_server_io);
+}
+
+void iniciar_kernel() {
+    sem_init(&sem_respuesta_io, 0, 0);
 }
 
 void* manejar_comunicaciones_memoria() {
@@ -228,12 +235,44 @@ void* procesar_conexion_kernel(void* void_args) {
                 char* nombre_io = recibir_nombre_io(socket_cliente);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-                t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
-                pcb->pid = 1;
+                t_pcb_kernel* pcb1 = malloc(sizeof(t_pcb_kernel));
+                pcb1->pid = 0;
 
-                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
-                enviar_peticion_io(socket_cliente, PETICION_IO, pcb, 15);
+                enviar_peticion_io(socket_cliente, PETICION_IO, pcb1, 20000);
+
+                sem_wait(&sem_respuesta_io); //ERROR EN SEMAFORO
+                usleep(5000000);
+
+                t_pcb_kernel* pcb2 = malloc(sizeof(t_pcb_kernel));
+                pcb2->pid = 1;
+                enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
+
+                sem_wait(&sem_respuesta_io);
+
                 break;
+
+            case RESPUESTA_IO:
+                log_warning(LOGGER_KERNEL, "Se recibio RTA_IO");
+                int rta = recibir_entero(socket_cliente);
+
+                if(rta == 1) {
+                    // pasa el proceso a estado haciendo_io
+                    // ejecuta el proximo
+                    log_warning(LOGGER_KERNEL, "Se ejecuta el zzz");
+                } else if(rta == 0){
+                    // pone el proceso en blocked_por_io_ocupado
+                    // ejecuta el proximo
+                    log_warning(LOGGER_KERNEL, "Alguien mas esta haciendo el zzz");
+                }
+
+                sem_post(&sem_respuesta_io);
+                
+                break;
+
+            case FIN_IO:
+                uint32_t pid = recibir_pid(socket_cliente);
+
+                log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
             case HANDSHAKE_INTERRUPT:
                 log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");

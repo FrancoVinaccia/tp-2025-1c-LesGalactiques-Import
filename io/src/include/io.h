@@ -12,6 +12,8 @@ extern char* LOG_LEVEL;
 
 extern int socket_kernel;
 
+extern bool esta_ocupado;
+
 typedef struct {
     uint32_t pid;
     int tiempo_usleep;
