@@ -77,7 +77,6 @@ void manejar_comu_kernel() {
         switch(cod) {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_IO, "Hanshake Kernel recibido");
-                
                 break;
 
             case PETICION_IO:

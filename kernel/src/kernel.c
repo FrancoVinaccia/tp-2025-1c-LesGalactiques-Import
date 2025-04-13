@@ -219,6 +219,7 @@ void* procesar_conexion_kernel(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
     free(args);
+    crear_hilo_para_respuesta(socket_cliente);
 
     op_code cod;
     while(1) {
@@ -230,49 +231,36 @@ void* procesar_conexion_kernel(void* void_args) {
         }
 
         switch(cod) {
-            case HANDSHAKE_IO:
-            
+            case HANDSHAKE_IO:            
                 char* nombre_io = recibir_nombre_io(socket_cliente);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-                t_pcb_kernel* pcb1 = malloc(sizeof(t_pcb_kernel));
-                pcb1->pid = 0;
+                
+                // t_pcb_kernel* pcb1 = malloc(sizeof(t_pcb_kernel));
+                // pcb1->pid = 0;
 
                 enviar_peticion_io(socket_cliente, PETICION_IO, pcb1, 20000);
 
-                sem_wait(&sem_respuesta_io); //ERROR EN SEMAFORO
-                usleep(5000000);
-
-                t_pcb_kernel* pcb2 = malloc(sizeof(t_pcb_kernel));
-                pcb2->pid = 1;
-                enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
-
                 sem_wait(&sem_respuesta_io);
 
-                break;
+                // usleep(5000000);
 
-            case RESPUESTA_IO:
-                log_warning(LOGGER_KERNEL, "Se recibio RTA_IO");
-                int rta = recibir_entero(socket_cliente);
+                // t_pcb_kernel* pcb2 = malloc(sizeof(t_pcb_kernel));
+                // pcb2->pid = 1;
+                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
 
-                if(rta == 1) {
-                    // pasa el proceso a estado haciendo_io
-                    // ejecuta el proximo
-                    log_warning(LOGGER_KERNEL, "Se ejecuta el zzz");
-                } else if(rta == 0){
-                    // pone el proceso en blocked_por_io_ocupado
-                    // ejecuta el proximo
-                    log_warning(LOGGER_KERNEL, "Alguien mas esta haciendo el zzz");
-                }
+                // sem_wait(&sem_respuesta_io);
 
-                sem_post(&sem_respuesta_io);
-                
                 break;
 
             case FIN_IO:
                 uint32_t pid = recibir_pid(socket_cliente);
 
                 log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
+
+                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
+
+                break;
 
             case HANDSHAKE_INTERRUPT:
                 log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
@@ -288,6 +276,71 @@ void* procesar_conexion_kernel(void* void_args) {
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
+    }
+    return NULL;
+}
+
+void crear_hilo_para_respuesta(int cliente_socket) {
+    pthread_t hilo_respuesta;
+
+    t_procesar_conexion_args *args = malloc(sizeof(t_procesar_conexion_args));
+        if (!args) {
+            log_error(LOGGER_KERNEL, "Error al asignar memoria para las respuestas.");
+            close(cliente_socket);
+            return;
+        }
+
+        args->log = LOGGER_KERNEL;
+        args->fd = cliente_socket;
+
+        if (pthread_create(&hilo_respuesta, NULL, procesar_mensajes_respuestas, (void*)args) != 0) {
+            log_error(LOGGER_KERNEL, "Error al crear hilo para cliente.");
+            
+            free(args);
+            close(cliente_socket);
+            return;
+        }
+
+        pthread_detach(hilo_respuesta);
+}
+
+void* procesar_mensajes_respuestas(void* void_args) {
+    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
+    int socket_cliente = args->fd;
+    free(args);
+
+    op_code cod;
+    while(1) {
+        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
+            //terminar_cpu();
+            break;
+        }
+
+        switch (cod) {
+
+            case RESPUESTA_IO:
+                int rta = recibir_entero(socket_cliente);
+
+                if(rta == 1) {
+                    // pasa el proceso a estado haciendo_io
+                    // ejecuta el proximo
+                    log_warning(LOGGER_KERNEL, "Se ejecuta el zzz");
+                } else if(rta == 0){
+                    // pone el proceso en blocked_por_io_ocupado
+                    // ejecuta el proximo
+                    log_warning(LOGGER_KERNEL, "Alguien mas esta haciendo el zzz");
+                }
+
+                sem_post(&sem_respuesta_io);
+
+                break;
+            
+            default:
+                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Respuesta): %d", cod);
+                break;
+            }
     }
     return NULL;
 }

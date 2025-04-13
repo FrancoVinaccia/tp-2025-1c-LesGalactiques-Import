@@ -42,6 +42,8 @@ void* escuchar_dispatch();
 void* escuchar_interrupt();
 void* escuchar_io();
 int server_escuchar(char*, int);
+void crear_hilo_para_respuesta(int);
+void* procesar_mensajes_respuestas(void*);
 void manejar_comu_memoria();
 void* procesar_conexion_kernel(void*);
 

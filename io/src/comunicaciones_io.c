@@ -54,7 +54,6 @@ void enviar_respuesta_kernel(int socket, op_code codigo, int rta) {
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_IO, "Error al enviar la respuesta a Kernel");
     }
-
     eliminar_paquete(paquete);
 }
 
