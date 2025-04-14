@@ -22,10 +22,32 @@ extern int socket_kernel;
 extern int socket_cpu;
 extern int socket_server;
 
+extern t_list* lista_procesos;
+extern uint32_t tamanio_disponible;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
+void iniciar_memoria();
 void* escuchar_memoria();
 int server_escuchar();
 void* procesar_conexion_memoria(void*);
+
+typedef struct {
+    char* nombre;
+    char* param1;
+    char* param2;
+} t_instruccion_memoria;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t tamanio;
+    char* path;
+    t_list* instrucciones;
+} t_proceso_memoria;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t pc;
+} t_pedido_instruccion;
 
 #endif //MEMORIA_H_

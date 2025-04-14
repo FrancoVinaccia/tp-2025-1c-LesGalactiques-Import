@@ -21,12 +21,16 @@ int socket_kernel;
 int socket_cpu;
 int socket_server;
 
+t_list* lista_procesos;
+uint32_t tamanio_disponible;
+
 int main(int argc, char* argv[]) {
 
     inicializar_config("memoria");
     log_info(LOGGER_MEMORIA, "INICIANDO MEMORIA \n");
 
     iniciar_conexiones();
+    iniciar_memoria();
 
     pthread_exit(NULL);
 
@@ -69,6 +73,11 @@ void iniciar_conexiones() {
     pthread_create(&hilo_server, NULL, escuchar_memoria, NULL);
     pthread_detach(hilo_server);
 
+}
+
+void iniciar_memoria() {
+    tamanio_disponible = TAM_MEMORIA;
+    lista_procesos = list_create();
 }
 
 void* escuchar_memoria() {
@@ -134,10 +143,34 @@ void* procesar_conexion_memoria(void* void_args) {
                 log_info(LOGGER_MEMORIA, "Hanshake Kernel recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
+
             case HANDSHAKE_CPU:
                 log_info(LOGGER_MEMORIA, "Hanshake Cpu recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
+
+            case SOLICITUD_PROCESO:
+                t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
+
+                if(hay_espacio_libre(proceso->tamanio)) {
+                    asignar_instrucciones(proceso);
+                    list_add(lista_procesos, proceso);
+                    enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
+                } else {
+                    enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 0);
+                }
+
+                break;
+                
+            case SOLICITUD_INSTRUCCION:
+                t_pedido_instruccion* pedido = recibir_pedido_instruccion(socket_cliente);
+
+                t_instruccion_memoria* instruccion = buscar_instruccion(pedido);
+
+                enviar_instruccion(instruccion);
+
+                break;
+                
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;

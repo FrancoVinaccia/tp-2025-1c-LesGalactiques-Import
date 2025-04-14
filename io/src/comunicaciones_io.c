@@ -43,20 +43,6 @@ t_pcb_io* deserializar_pcb_io(t_buffer* buffer) {
     return pcb_io;    
 }
 
-void enviar_respuesta_kernel(int socket, op_code codigo, int rta) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
-
-    paquete->buffer->size = sizeof(int);
-    paquete->buffer->stream = malloc(paquete->buffer->size);
-
-    memcpy(paquete->buffer->stream, &rta, sizeof(int));
-
-    if (enviar_paquete(paquete, socket) == -1) {
-        log_error(LOGGER_IO, "Error al enviar la respuesta a Kernel");
-    }
-    eliminar_paquete(paquete);
-}
-
 void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
 

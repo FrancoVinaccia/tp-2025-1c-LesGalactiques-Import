@@ -246,3 +246,17 @@ uint32_t recibir_pid(int socket) {
 
 	return entero;
 }
+
+void enviar_respuesta(int socket, t_log* logger, op_code codigo, int rta) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &rta, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(logger, "Error al enviar la respuesta");
+    }
+    eliminar_paquete(paquete);
+}

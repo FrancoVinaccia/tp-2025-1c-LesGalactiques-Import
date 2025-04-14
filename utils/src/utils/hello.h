@@ -43,7 +43,10 @@ typedef enum {
     HANDSHAKE_IO,
     PETICION_IO,
     RESPUESTA_IO,
-    FIN_IO
+    FIN_IO,
+    SOLICITUD_PROCESO,
+    RESPUESTA_PROCESO,
+    SOLICITUD_INSTRUCCION
 } op_code;
 
 typedef struct {
@@ -73,6 +76,7 @@ t_paquete* recibir_paquete(int);
 int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
 uint32_t recibir_pid(int);
+void enviar_respuesta(int, t_log*, op_code, int);
 
 
 #endif //UTILS_HELLO_H_

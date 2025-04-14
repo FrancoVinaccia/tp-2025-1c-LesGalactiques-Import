@@ -83,9 +83,9 @@ void manejar_comu_kernel() {
                 t_pcb_io* pcb_io = recibir_pcb_io(socket_kernel);
 
                 if(esta_ocupado) {
-                    enviar_respuesta_kernel(socket_kernel, RESPUESTA_IO, 0);
+                    enviar_respuesta(socket_kernel, LOGGER_IO, RESPUESTA_IO, 0);
                 } else {
-                    enviar_respuesta_kernel(socket_kernel, RESPUESTA_IO, 1);
+                    enviar_respuesta(socket_kernel, LOGGER_IO, RESPUESTA_IO, 1);
                     esta_ocupado = true;
                     se_va_a_zzz(pcb_io);
                 }
