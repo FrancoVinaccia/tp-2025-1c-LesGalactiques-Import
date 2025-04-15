@@ -40,7 +40,7 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
-    uint32_t tamanio;
+    int tamanio;
     char* path;
     t_list* instrucciones;
 } t_proceso_memoria;

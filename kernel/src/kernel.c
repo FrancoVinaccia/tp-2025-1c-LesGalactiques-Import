@@ -37,6 +37,7 @@ sem_t sem_mensaje_memoria;
 pthread_mutex_t mutex_mensaje;
 
 t_cpus* cpu_actual;
+int cantidad_cpus;
 int mensaje_proceso_memoria;
 
 int main(int argc, char* argv[]){
@@ -141,7 +142,10 @@ void iniciar_kernel() {
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_exec, NULL);
     pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_lista_proceso, NULL);
+    pthread_mutex_init(&mutex_lista_cpus, NULL);
     pthread_mutex_init(&mutex_mensaje, NULL);
+    pthread_mutex_init(&mutex_pid, NULL);
 }
 
 void* manejar_comunicaciones_memoria() {
@@ -278,6 +282,8 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case HANDSHAKE_DISPATCH:
                 t_cpus* cpu_d = malloc(sizeof(t_cpus));
+                cpu_d->id = cantidad_cpus;
+                cantidad_cpus ++;
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocpuada = false;
                 cpu_actual = cpu_d;

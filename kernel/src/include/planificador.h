@@ -11,14 +11,27 @@ extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cola_exec;
 extern pthread_mutex_t mutex_lista_proceso;
+extern pthread_mutex_t mutex_lista_cpus;
+extern pthread_mutex_t mutex_pid;
+
+extern uint32_t pid_actual;
 
 void eliminar_pcb_lista(t_list *, uint32_t );
 void mover_a_ready(t_pcb_kernel*);
-// TODO
+void aumentar_metrica(t_pcb_kernel*, t_estado);
 uint32_t asignar_pid();
-// TODO
 t_list* iniciar_metricas_proceso();
 int inicializar_proceso(t_pcb_kernel* , char* , int );
 t_pcb_kernel* crear_proceso();
+void intentar_mover_a_execute();
+t_cpus* obtener_cpu_libre();
+t_pcb_kernel* obtener_proceso_por_algoritmo();
+void ejecutar_proceso(t_cpus*, t_pcb_kernel*);
+void modificar_estado_cpu(t_cpus*, uint32_t);
+
+// TODO
+t_pcb_kernel* obtener_proceso_fifo();
+t_pcb_kernel* obtener_proceso_sjf();
+t_pcb_kernel* obtener_proceso_srt();
 
 #endif //PLANIFICADOR_H_

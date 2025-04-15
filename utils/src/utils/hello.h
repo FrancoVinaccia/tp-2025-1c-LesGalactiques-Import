@@ -47,7 +47,8 @@ typedef enum {
     SOLICITUD_PROCESO,
     RESPUESTA_PROCESO,
     SOLICITUD_INSTRUCCION,
-    INSTRUCCION
+    INSTRUCCION,
+    PROCESO
 } op_code;
 
 typedef struct {

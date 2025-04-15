@@ -1,7 +1,7 @@
 #include "include/gestor.h"
 
-void asignar_instrucciones(t_proceso_memoria* proceso) {
-    proceso->instrucciones = list_create();
+t_list* asignar_instrucciones(t_proceso_memoria* proceso) {
+    t_list* lista_instrucciones = list_create();
 
     FILE* file = fopen(proceso->path, "r");
     if (file == NULL) {
@@ -26,11 +26,12 @@ void asignar_instrucciones(t_proceso_memoria* proceso) {
             inst->param2 = "";
         }
 
-        list_add(proceso->instrucciones, inst);
+        list_add(lista_instrucciones, inst);
     }
 
     fclose(file);
     
+    return lista_instrucciones;
 }
 
 t_instruccion_memoria* buscar_instruccion(t_pedido_instruccion* pedido) {

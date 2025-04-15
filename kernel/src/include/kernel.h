@@ -38,6 +38,7 @@ extern t_list* lista_cpus;
 extern t_list* lista_procesos;
 
 typedef struct {
+    int id;
     int socket_cpu_dispatch;
     int socket_cpu_interrupt;
     bool esta_ocpuada;
@@ -46,6 +47,8 @@ typedef struct {
 
 extern t_cpus* cpu_actual;
 extern int mensaje_proceso_memoria;
+extern int cantidad_cpus;
+
 typedef struct {
     t_estado estado;
     int cant_entradas;

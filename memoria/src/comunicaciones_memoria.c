@@ -19,8 +19,8 @@ t_proceso_memoria* deserializar_proceso(t_buffer* buffer) {
     memcpy(&proceso->pid, stream + desplazamiento, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
-    memcpy(&proceso->tamanio, stream + desplazamiento, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
+    memcpy(&proceso->tamanio, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
 
     int tamanio_archivo;
     memcpy(&tamanio_archivo, stream + desplazamiento, sizeof(int));

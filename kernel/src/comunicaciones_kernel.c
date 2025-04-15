@@ -37,3 +37,42 @@ void enviar_peticion_io(int socket, op_code codigo, t_pcb_kernel* pcb_kernel, in
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_proceso_creado(uint32_t pid, int tamanio, char* path) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SOLICITUD_PROCESO);
+    int tam_path = strlen(path) + 1;
+
+    paquete->buffer->size = sizeof(uint32_t) + sizeof(int) * 2 + tam_path;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tamanio, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_path, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, path, tam_path);
+
+    if (enviar_paquete(paquete, socket_memoria) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar el proceso a memoria");
+    }
+    eliminar_paquete(paquete);
+}
+
+void enviar_proceso_cpu(int socket, t_pcb_kernel* pcb) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(PROCESO);
+
+    paquete->buffer->size = sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &pcb->pid, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar el proceso a cpu");
+    }
+    eliminar_paquete(paquete);
+}

@@ -154,7 +154,8 @@ void* procesar_conexion_memoria(void* void_args) {
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
 
                 if(hay_espacio_libre(proceso->tamanio)) {
-                    asignar_instrucciones(proceso);
+                    proceso->instrucciones = list_create();
+                    proceso->instrucciones = asignar_instrucciones(proceso);
                     list_add(lista_procesos, proceso);
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
                 } else {
