@@ -86,23 +86,3 @@ void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo)
     }
     eliminar_paquete(paquete);
 }
-
-//TODO: NO EXISTE PCB IO
-
-// void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
-    // t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
-
-    // paquete->buffer->size = sizeof(uint32_t);
-    // paquete->buffer->stream = malloc(paquete->buffer->size);
-
-    // memcpy(paquete->buffer->stream, &pcb_io->pid, sizeof(uint32_t));
-
-    // if (enviar_paquete(paquete, socket) == -1) {
-    //     log_error(LOGGER_IO, "Error al enviar la respuesta de fin de IO a Kernel");
-    // }
-    // eliminar_paquete(paquete);
-//}
-
-
-
-

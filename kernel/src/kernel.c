@@ -27,7 +27,17 @@ int socket_server_dispatch;
 int socket_server_interrupt;
 int socket_server_io;
 
+t_list* lista_cpus;
+t_list* lista_procesos;
+
 sem_t sem_respuesta_io;
+sem_t sem_handshake_cpu;
+sem_t sem_mensaje_memoria;
+
+pthread_mutex_t mutex_mensaje;
+
+t_cpus* cpu_actual;
+int mensaje_proceso_memoria;
 
 int main(int argc, char* argv[]){
 
@@ -36,6 +46,10 @@ int main(int argc, char* argv[]){
     
     iniciar_conexiones();
     iniciar_kernel();
+
+    // t_pcb_kernel* pcb = crear_proceso();
+    // inicializar_proceso(pcb, path, tamanio);
+    // intentar_mover_a_execute();
 
     pthread_exit(NULL);
 
@@ -113,6 +127,21 @@ void iniciar_conexiones() {
 
 void iniciar_kernel() {
     sem_init(&sem_respuesta_io, 0, 0);
+    sem_init(&sem_handshake_cpu, 0, 0);
+    sem_init(&sem_mensaje_memoria, 0, 0);
+
+    lista_cpus = list_create();
+    lista_procesos = list_create();
+    cola_new = list_create();
+    cola_exec = list_create();
+    cola_ready = list_create();
+    cola_exit = list_create();
+
+    pthread_mutex_init(&mutex_cola_exit, NULL);
+    pthread_mutex_init(&mutex_cola_new, NULL);
+    pthread_mutex_init(&mutex_cola_exec, NULL);
+    pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_mensaje, NULL);
 }
 
 void* manejar_comunicaciones_memoria() {
@@ -235,21 +264,8 @@ void* procesar_conexion_kernel(void* void_args) {
                 char* nombre_io = recibir_nombre_io(socket_cliente);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-                
-                // t_pcb_kernel* pcb1 = malloc(sizeof(t_pcb_kernel));
-                // pcb1->pid = 0;
-
-                enviar_peticion_io(socket_cliente, PETICION_IO, pcb1, 20000);
 
                 sem_wait(&sem_respuesta_io);
-
-                // usleep(5000000);
-
-                // t_pcb_kernel* pcb2 = malloc(sizeof(t_pcb_kernel));
-                // pcb2->pid = 1;
-                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
-
-                // sem_wait(&sem_respuesta_io);
 
                 break;
 
@@ -258,19 +274,25 @@ void* procesar_conexion_kernel(void* void_args) {
 
                 log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
-                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
-
-                break;
-
-            case HANDSHAKE_INTERRUPT:
-                log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
 
             case HANDSHAKE_DISPATCH:
-                log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
+                t_cpus* cpu_d = malloc(sizeof(t_cpus));
+                cpu_d->socket_cpu_dispatch = socket_cliente;
+                cpu_d->esta_ocpuada = false;
+                cpu_actual = cpu_d;
+
+                sem_post(&sem_handshake_cpu);
                 break;
+
+            case HANDSHAKE_INTERRUPT:
+                sem_wait(&sem_handshake_cpu);
+                
+                t_cpus* cpu_i = cpu_actual;
+                cpu_i->socket_cpu_interrupt = socket_cliente;
+                cpu_actual = NULL;
+                list_add(lista_cpus, cpu_i);
+                break;                
 
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);

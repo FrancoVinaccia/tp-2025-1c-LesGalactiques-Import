@@ -60,6 +60,16 @@ typedef struct {
 	t_buffer* buffer;
 } t_paquete;
 
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    EXIT,
+    BLOCKED,
+    SUSP_READY,
+    SUSP_BLOCKED
+} t_estado;
+
 // Funciones Conexiones
 int iniciar_servidor(char*, t_log* , char* , char* );
 int esperar_cliente(int, t_log*);
