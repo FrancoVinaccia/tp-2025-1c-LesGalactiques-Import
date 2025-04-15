@@ -149,6 +149,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
 
+            // COMUNICACION KERNEL
             case SOLICITUD_PROCESO:
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
 
@@ -162,12 +163,16 @@ void* procesar_conexion_memoria(void* void_args) {
 
                 break;
                 
+            // COMUNICACION CPU
             case SOLICITUD_INSTRUCCION:
                 t_pedido_instruccion* pedido = recibir_pedido_instruccion(socket_cliente);
 
                 t_instruccion_memoria* instruccion = buscar_instruccion(pedido);
+                if(instruccion == NULL) {
+                    log_warning(LOGGER_MEMORIA, "No se encontro la instruccion");
+                }
 
-                enviar_instruccion(instruccion);
+                enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
                 break;
                 
