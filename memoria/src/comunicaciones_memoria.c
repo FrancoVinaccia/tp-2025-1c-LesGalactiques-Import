@@ -65,19 +65,19 @@ void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo)
 
     paquete->buffer->size = sizeof(uint32_t) * 3 + tam_nom + tam_param1 + tam_param2;
     paquete->buffer->stream = malloc(paquete->buffer->size);
-    int desplazamniento = 0;
+    int desplazamiento = 0;
 
-    memcpy(paquete->buffer->stream + desplazamineto, &tam_nom, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_nom, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
-    memcpy(paquete->buffer->stream + desplazamniento, inst->nombre, tam_nom);
-    desplazamineto += tam_nom;
+    memcpy(paquete->buffer->stream + desplazamiento, inst->nombre, tam_nom);
+    desplazamiento += tam_nom;
 
-    memcpy(paquete->buffer->stream + desplazamineto, &tam_param1, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_param1, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
-    memcpy(paquete->buffer->stream + desplazamniento, inst->param1, tam_param1);
-    desplazamineto += tam_param1;
+    memcpy(paquete->buffer->stream + desplazamiento, inst->param1, tam_param1);
+    desplazamiento += tam_param1;
     
-    memcpy(paquete->buffer->stream + desplazamineto, &tam_param2, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_param2, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
     memcpy(paquete->buffer->stream + desplazamiento, inst->param2, tam_param2);
     
@@ -87,17 +87,22 @@ void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo)
     eliminar_paquete(paquete);
 }
 
-void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+//TODO: NO EXISTE PCB IO
 
-    paquete->buffer->size = sizeof(uint32_t);
-    paquete->buffer->stream = malloc(paquete->buffer->size);
+// void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
+    // t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
 
-    memcpy(paquete->buffer->stream, &pcb_io->pid, sizeof(uint32_t));
+    // paquete->buffer->size = sizeof(uint32_t);
+    // paquete->buffer->stream = malloc(paquete->buffer->size);
 
-    if (enviar_paquete(paquete, socket) == -1) {
-        log_error(LOGGER_IO, "Error al enviar la respuesta de fin de IO a Kernel");
-    }
-    eliminar_paquete(paquete);
-}
+    // memcpy(paquete->buffer->stream, &pcb_io->pid, sizeof(uint32_t));
+
+    // if (enviar_paquete(paquete, socket) == -1) {
+    //     log_error(LOGGER_IO, "Error al enviar la respuesta de fin de IO a Kernel");
+    // }
+    // eliminar_paquete(paquete);
+//}
+
+
+
 

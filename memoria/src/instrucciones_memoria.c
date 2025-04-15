@@ -5,13 +5,13 @@ void asignar_instrucciones(t_proceso_memoria* proceso) {
 
     FILE* file = fopen(proceso->path, "r");
     if (file == NULL) {
-        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", archivo);
+        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", proceso->path);
         return;
     }
 
     char line[100];
     while(fgets(line, sizeof(line), file) != NULL) {
-        t_instruccion_memoria* inst = malloc(sizeof(t_instruccion_memoria))
+        t_instruccion_memoria* inst = malloc(sizeof(t_instruccion_memoria));
 
         inst->nombre = calloc(1,100);
         inst->param1 = calloc(1,100);
