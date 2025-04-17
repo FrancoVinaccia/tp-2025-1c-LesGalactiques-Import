@@ -5,6 +5,7 @@ t_list* cola_ready;
 t_list* cola_exec;
 t_list* cola_exit;
 t_list* cola_blocked;
+t_list* cola_sus_blocked;
 t_list* cola_sus_ready;
 
 pthread_mutex_t mutex_cola_new;
@@ -278,4 +279,19 @@ t_pcb_kernel* obtener_proceso_fifo() {
     pthread_mutex_unlock(&mutex_cola_ready);
 
     return pcb_actual;
+}
+
+t_pcb_kernel* obtener_proceso_sjf() {
+    return NULL;
+}
+
+t_pcb_kernel* obtener_proceso_srt() {
+    return NULL;
+}
+
+double obtener_tiempo_actual() {
+    return 0.0;
+}
+double calcular_dif_tiempos(double tiempo_inicial, double tiempo_final) {
+    return 0.0;
 }

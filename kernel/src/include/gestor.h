@@ -5,5 +5,6 @@
 #include "kernel.h"
 #include "comunicaciones_kernel.h"
 #include "planificador.h"
+#include "syscall.h"
 
 #endif //GESTOR_H_

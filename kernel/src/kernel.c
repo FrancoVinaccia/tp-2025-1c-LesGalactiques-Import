@@ -152,6 +152,7 @@ void iniciar_kernel() {
     cola_exec = list_create();
     cola_ready = list_create();
     cola_blocked = list_create();
+    cola_sus_blocked = list_create();
     cola_sus_ready = list_create();
 
     pthread_mutex_init(&mutex_cola_blocked, NULL);
@@ -323,7 +324,6 @@ void* procesar_conexion_kernel(void* void_args) {
 
                 t_cpus* cpu_d = malloc(sizeof(t_cpus));
                 cpu_d->nombre = nombre_cpu;
-                cantidad_cpus ++;
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocpuada = false;
                 cpu_actual = cpu_d;

@@ -60,7 +60,6 @@ typedef struct {
 
 extern t_cpus* cpu_actual;
 extern int mensaje_proceso_memoria;
-extern int cantidad_cpus;
 
 typedef struct {
     t_estado estado;

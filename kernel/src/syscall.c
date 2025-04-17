@@ -83,15 +83,16 @@ void* ejecutar_temporizador(void* args) {
 
     free(temp->nombre_io);
     free(temp);
+    return NULL;
 }
 
 bool esta_blockeado(uint32_t pid) {
-    for(int i=0; i < list_size(cola_blocked); i++) [
+    for(int i=0; i < list_size(cola_blocked); i++){
         t_pcb_kernel* pcb = list_get(cola_blocked, i);
         if(pcb->pid == pid) {
             return true;
         }
-    ]
+    }
     return false;
 }
 

@@ -6,6 +6,7 @@ extern t_list* cola_ready;
 extern t_list* cola_exec;
 extern t_list* cola_blocked;
 extern t_list* cola_exit;
+extern t_list* cola_sus_blocked;
 extern t_list* cola_sus_ready;
 
 extern pthread_mutex_t mutex_cola_ready;
