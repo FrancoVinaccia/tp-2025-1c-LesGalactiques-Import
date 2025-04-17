@@ -29,6 +29,7 @@ int socket_server_io;
 
 t_list* lista_cpus;
 t_list* lista_procesos;
+t_list* lista_ios;
 
 sem_t sem_respuesta_io;
 sem_t sem_handshake_cpu;
@@ -146,13 +147,14 @@ void iniciar_kernel() {
 
     lista_cpus = list_create();
     lista_procesos = list_create();
+    lista_ios = list_create();
     cola_new = list_create();
     cola_exec = list_create();
     cola_ready = list_create();
-    cola_exit = list_create();
+    cola_blocked = list_create();
     cola_sus_ready = list_create();
 
-    pthread_mutex_init(&mutex_cola_exit, NULL);
+    pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_exec, NULL);
     pthread_mutex_init(&mutex_cola_ready, NULL);
@@ -292,10 +294,18 @@ void* procesar_conexion_kernel(void* void_args) {
         switch(cod) {
             case HANDSHAKE_IO:            
                 char* nombre_io = recibir_nombre(socket_cliente);
+
+                // TENER EN CUENTA TEMA DE QUE SE CREEN 2 IOS CON MISMO NOMBRE
+                t_io* io_nueva = malloc(sizeof(t_io));
+                io_nueva->nombre = malloc(strlen(nombre_io));
+                io_nueva->nombre = nombre_io;
+                io_nueva->esta_ocpuada = false;
+                io_nueva->bloqueados = list_create();
+                io_nueva->socket = socket_cliente;
+
+                list_add(lista_ios, io_nueva);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-
-                sem_wait(&sem_respuesta_io);
 
                 break;
 
@@ -303,6 +313,8 @@ void* procesar_conexion_kernel(void* void_args) {
                 uint32_t pid = recibir_pid(socket_cliente);
 
                 log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
+
+                manejar_fin_io(pid);
 
                 break;
 

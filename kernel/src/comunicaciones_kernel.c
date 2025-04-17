@@ -21,14 +21,14 @@ char* deserializar_nombre(t_buffer* buffer) {
     return nombre_io;
 }
 
-void enviar_peticion_io(int socket, op_code codigo, t_pcb_kernel* pcb_kernel, int segundos) {
+void enviar_peticion_io(int socket, op_code codigo, uint32_t pid, int segundos) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
 
     paquete->buffer->size = sizeof(uint32_t) + sizeof(int);
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int desplazamiento = 0;
 
-    memcpy(paquete->buffer->stream + desplazamiento, &pcb_kernel->pid ,sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + desplazamiento, &pid ,sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
     memcpy(paquete->buffer->stream + desplazamiento, &segundos, sizeof(int));
 

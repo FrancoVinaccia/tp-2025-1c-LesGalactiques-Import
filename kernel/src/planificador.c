@@ -4,11 +4,12 @@ t_list* cola_new;
 t_list* cola_ready;
 t_list* cola_exec;
 t_list* cola_exit;
+t_list* cola_blocked;
 t_list* cola_sus_ready;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
-pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_cola_blocked;
 pthread_mutex_t mutex_cola_exec;
 pthread_mutex_t mutex_cola_sus_ready;
 pthread_mutex_t mutex_lista_proceso;

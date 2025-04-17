@@ -36,6 +36,7 @@ extern pthread_mutex_t mutex_mensaje;
 
 extern t_list* lista_cpus;
 extern t_list* lista_procesos;
+extern t_list* lista_ios;
 
 typedef struct {
     char* nombre;
@@ -44,6 +45,18 @@ typedef struct {
     bool esta_ocpuada;
     uint32_t pid_ejecutado;
 } t_cpus;
+
+typedef struct {
+    char* nombre;
+    bool esta_ocpuada;
+    t_list* bloqueados;
+    int socket;
+} t_io;
+
+typedef struct {
+    uint32_t pid;
+    char* nombre_io;
+} t_temporizador;
 
 extern t_cpus* cpu_actual;
 extern int mensaje_proceso_memoria;

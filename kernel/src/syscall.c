@@ -5,8 +5,142 @@ t_pcb_kernel* init_proc(char* path, int tamanio) {
     return pcb;
 }
 
-void io() {
+void io(char* nombre_io, int milisegundos, uint32_t pid) {
+    t_io* io = obtener_io(nombre_io);
 
+    if(io == NULL) {
+        log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
+        // process_exit(pid);
+        return;
+    }
+
+    t_pcb_kernel* pcb = obtener_proceso(pid);
+
+    if(io->esta_ocpuada) {
+        list_add(io->bloqueados, pcb);
+        entra_a_nuevo_estado(pcb, BLOCKED);
+        log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", nombre_io);
+    } else {
+        io->esta_ocpuada = true;
+        enviar_peticion_io(io->socket, PETICION_IO, pid, milisegundos);
+
+        pthread_mutex_lock(&mutex_cola_blocked);
+        list_add(cola_blocked, pcb);
+        pthread_mutex_unlock(&mutex_cola_blocked);
+
+        entra_a_nuevo_estado(pcb, BLOCKED);
+
+        empezar_contador_suspension(pcb->pid, io->nombre);
+        log_info(LOGGER_KERNEL, "Se va a mimir");
+    }
+}
+
+t_io* obtener_io(char* nombre) {
+    for(int i=0; i < list_size(lista_ios); i++) {
+        t_io* io_act = list_get(lista_ios, i);
+        if(strcmp(io_act->nombre, nombre) == 0) {
+            return io_act;
+        }
+    }
+    return NULL;
+}
+
+t_pcb_kernel* obtener_proceso(uint32_t pid) {
+    for(int i=0; i < list_size(lista_procesos); i++) {
+        t_pcb_kernel* pcb_act = list_get(lista_procesos, i);
+        if(pcb_act->pid == pid) {
+            return pcb_act;
+        }
+    }
+    return NULL;
+}
+
+void empezar_contador_suspension(uint32_t pid, char* io) {
+    pthread_t hilo_temporizador;
+    t_temporizador* temp = malloc(sizeof(t_temporizador));
+    temp->pid = pid;
+    temp->nombre_io = malloc(strlen(io));
+    temp->nombre_io = io;
+
+    if(pthread_create(&hilo_temporizador, NULL, ejecutar_temporizador, (void*)temp) != 0) {
+        log_error(LOGGER_KERNEL, "Error al hacer el hilo temporizador");
+        return;
+    }
+
+    pthread_detach(hilo_temporizador);
+}
+
+void* ejecutar_temporizador(void* args) {
+    t_temporizador* temp = (t_temporizador*) args;
+
+    usleep(TIEMPO_SUSPENSION * 1000);
+
+    if(esta_blockeado(temp->pid)) {
+        pthread_mutex_lock(&mutex_cola_blocked);
+        mover_a_suspend_blocked(temp->pid);
+        pthread_mutex_unlock(&mutex_cola_blocked);
+    }
+
+    free(temp->nombre_io);
+    free(temp);
+}
+
+bool esta_blockeado(uint32_t pid) {
+    for(int i=0; i < list_size(cola_blocked); i++) [
+        t_pcb_kernel* pcb = list_get(cola_blocked, i);
+        if(pcb->pid == pid) {
+            return true;
+        }
+    ]
+    return false;
+}
+
+void mover_a_suspend_blocked(uint32_t pid){
+    for(int i=0; i < list_size(cola_blocked) ; i++){
+        t_pcb_kernel* pcb = list_get(cola_blocked, i);
+        if(pcb->pid == pid) {
+            list_remove(cola_blocked, i);
+
+            sale_del_estado(pcb, BLOCKED);
+
+            list_add(cola_sus_blocked, pcb);
+
+            entra_a_nuevo_estado(pcb, SUSP_BLOCKED);
+        }
+    }
+}
+
+void manejar_fin_io(uint32_t pid) {
+    for(int i=0; i < list_size(cola_sus_blocked); i++){
+
+        t_pcb_kernel* pcb = list_get(cola_sus_blocked, i);
+        if(pcb->pid == pid) {
+            list_remove(cola_sus_blocked, i);
+
+            sale_del_estado(pcb, SUSP_BLOCKED);
+
+            list_add(cola_sus_ready, pcb);
+
+            entra_a_nuevo_estado(pcb, SUSP_READY);
+            return;
+        }
+    }
+    
+    for(int i=0; i < list_size(cola_blocked); i++){
+
+        t_pcb_kernel* pcb = list_get(cola_blocked, i);
+        if(pcb->pid == pid) {
+            list_remove(cola_blocked, i);
+
+            sale_del_estado(pcb, BLOCKED);
+    
+            list_add(cola_ready, pcb);
+    
+            entra_a_nuevo_estado(pcb, READY);
+        
+            return;
+        }
+    }
 }
 
 void dump_memory() {
