@@ -38,7 +38,7 @@ extern t_list* lista_cpus;
 extern t_list* lista_procesos;
 
 typedef struct {
-    int id;
+    char* nombre;
     int socket_cpu_dispatch;
     int socket_cpu_interrupt;
     bool esta_ocpuada;
@@ -52,12 +52,25 @@ extern int cantidad_cpus;
 typedef struct {
     t_estado estado;
     int cant_entradas;
-    double tiempo; 
 } t_metrica_estado;
+
+typedef struct {
+    t_estado estado;
+    double tiempo_total;
+    double tiempo_inicial;
+    double tiempo_final;
+} t_metrica_tiempo;
+
+typedef struct {
+    t_metrica_estado* metrica_estado;
+    t_metrica_tiempo* metrica_tiempo;
+} t_metrica;
 
 typedef struct{
     uint32_t pid;
     t_list* metricas;
+    int tamanio;
+    char* path;
 } t_pcb_kernel;
 
 void inicializar_config(char*);

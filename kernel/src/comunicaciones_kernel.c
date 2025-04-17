@@ -1,13 +1,13 @@
 #include "include/gestor.h"
 
-char* recibir_nombre_io(int socket) {
+char* recibir_nombre(int socket) {
     t_paquete* paquete = recibir_paquete(socket);
-    char* nombre_io = deserializar_nombre_io(paquete->buffer);
+    char* nombre_io = deserializar_nombre(paquete->buffer);
     eliminar_paquete(paquete);
     return nombre_io;
 }
 
-char* deserializar_nombre_io(t_buffer* buffer) {
+char* deserializar_nombre(t_buffer* buffer) {
 	void* stream = buffer->stream;
 	int desplazamiento = 0;
     

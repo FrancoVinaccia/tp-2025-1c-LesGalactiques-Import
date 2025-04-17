@@ -37,10 +37,20 @@ sem_t sem_mensaje_memoria;
 pthread_mutex_t mutex_mensaje;
 
 t_cpus* cpu_actual;
-int cantidad_cpus;
 int mensaje_proceso_memoria;
 
 int main(int argc, char* argv[]){
+
+    if(argc != 3) {
+        printf("Uso: %s [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
+        return -1;
+    }
+
+    char path[256];
+    strcpy(path, "/home/utnso/scripts-pruebas/");
+    strcat(path, argv[2]);
+
+    int tamanio_proceso = atoi(argv[3]);
 
     inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
@@ -48,9 +58,12 @@ int main(int argc, char* argv[]){
     iniciar_conexiones();
     iniciar_kernel();
 
-    // t_pcb_kernel* pcb = crear_proceso();
-    // inicializar_proceso(pcb, path, tamanio);
-    // intentar_mover_a_execute();
+    t_pcb_kernel* pcb = crear_proceso(path, tamanio_proceso);
+    if(inicializar_proceso(pcb) == 0) {
+        log_error(LOGGER_KERNEL, "ERROR al asignar el espacio de memoria inicial");
+        return -1;
+    }
+    intentar_mover_a_execute();
 
     pthread_exit(NULL);
 
@@ -137,6 +150,7 @@ void iniciar_kernel() {
     cola_exec = list_create();
     cola_ready = list_create();
     cola_exit = list_create();
+    cola_sus_ready = list_create();
 
     pthread_mutex_init(&mutex_cola_exit, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
@@ -146,6 +160,7 @@ void iniciar_kernel() {
     pthread_mutex_init(&mutex_lista_cpus, NULL);
     pthread_mutex_init(&mutex_mensaje, NULL);
     pthread_mutex_init(&mutex_pid, NULL);
+    pthread_mutex_init(&mutex_cola_sus_ready, NULL);
 }
 
 void* manejar_comunicaciones_memoria() {
@@ -241,6 +256,17 @@ void manejar_comu_memoria() {
             case HANDSHAKE_MEMORIA:
                 log_info(LOGGER_KERNEL, "Handshake Memoria recibido");
                 break;
+
+            case RESPUESTA_PROCESO:
+                int rta_p = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                mensaje_proceso_memoria = rta_p;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_mensaje_memoria);
+
+                break;
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
@@ -265,7 +291,7 @@ void* procesar_conexion_kernel(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_IO:            
-                char* nombre_io = recibir_nombre_io(socket_cliente);
+                char* nombre_io = recibir_nombre(socket_cliente);
                 
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
 
@@ -281,8 +307,10 @@ void* procesar_conexion_kernel(void* void_args) {
                 break;
 
             case HANDSHAKE_DISPATCH:
+                char* nombre_cpu = recibir_nombre(socket_cliente);
+
                 t_cpus* cpu_d = malloc(sizeof(t_cpus));
-                cpu_d->id = cantidad_cpus;
+                cpu_d->nombre = nombre_cpu;
                 cantidad_cpus ++;
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocpuada = false;

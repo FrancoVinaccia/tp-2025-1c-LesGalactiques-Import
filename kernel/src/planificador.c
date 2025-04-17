@@ -4,24 +4,30 @@ t_list* cola_new;
 t_list* cola_ready;
 t_list* cola_exec;
 t_list* cola_exit;
+t_list* cola_sus_ready;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_exit;
 pthread_mutex_t mutex_cola_exec;
+pthread_mutex_t mutex_cola_sus_ready;
 pthread_mutex_t mutex_lista_proceso;
 pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
 
 uint32_t pid_actual = 0;
 
-t_pcb_kernel* crear_proceso() {
+t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
 
     pcb->pid = asignar_pid();
     pcb->metricas = list_create();
     t_list* lista_metricas = iniciar_metricas_proceso();
     pcb->metricas = lista_metricas;
+    pcb->tamanio = tamanio;
+
+    pcb->path = malloc(strlen(path));
+    pcb->path = path;
 
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -31,18 +37,30 @@ t_pcb_kernel* crear_proceso() {
     list_add(cola_new, pcb);
     pthread_mutex_unlock(&mutex_cola_new);
 
-    aumentar_metrica(pcb, NEW);
+    entra_a_nuevo_estado(pcb, NEW);
 
     log_warning(LOGGER_KERNEL, "## (<%d>) Se crea el proceso - Estado: NEW", pcb->pid);
 
     return pcb;
 }
 
-void aumentar_metrica(t_pcb_kernel* pcb, t_estado estado) {
-    t_metrica_estado* metrica = list_get(pcb->metricas, NEW);
-    metrica->cant_entradas ++;
-    // empezar contador
-    list_replace(pcb->metricas, NEW, metrica);
+void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
+    t_metrica* metrica = list_get(pcb->metricas, estado);
+
+    metrica->metrica_estado->cant_entradas ++;
+    metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
+
+    list_replace(pcb->metricas, estado, metrica);
+}
+
+void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
+    t_metrica* metrica = list_get(pcb->metricas, estado);
+
+    metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
+    double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
+    metrica->metrica_tiempo->tiempo_total += dif;
+
+    list_replace(pcb->metricas, estado, metrica);
 }
 
 uint32_t asignar_pid() {
@@ -58,47 +76,59 @@ t_list* iniciar_metricas_proceso() {
     t_list* lista = list_create();
 
     for(int i=0; i <= 6; i++) {
-        t_metrica_estado* metrica = malloc(sizeof(t_metrica_estado));
-        metrica->estado = i;
-        metrica->cant_entradas = 0;
-        metrica->tiempo = 0.0;
+        t_metrica* metrica = malloc(sizeof(t_metrica));
+
+        t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
+        metrica_estado->estado = i;
+        metrica_estado->cant_entradas = 0;
+
+        t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
+        metrica_tiempo->estado = i;
+        metrica_tiempo->tiempo_total = 0.0;
+        metrica_tiempo->tiempo_inicial = 0.0;
+        metrica_tiempo->tiempo_total = 0.0;
+
+        metrica->metrica_estado = metrica_estado;
+        metrica->metrica_tiempo = metrica_tiempo;
+
         list_add(lista, metrica);
     }
 
     return lista;
 }
 
-int inicializar_proceso(t_pcb_kernel* pcb, char* path, int tamanio) {
-    enviar_proceso_creado(pcb->pid, tamanio, path);
+int inicializar_proceso(t_pcb_kernel* pcb) {
+    enviar_proceso_creado(pcb->pid, pcb->tamanio, pcb->path);
     sem_wait(&sem_mensaje_memoria);
 
     pthread_mutex_lock(&mutex_mensaje);
-    // mensaje_proceso_memorai = variable global que se asigna en RESPUESTA_PROCESO
     int mensaje_proceso = mensaje_proceso_memoria;
     mensaje_proceso_memoria = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
     if(mensaje_proceso == 1) {
+        pthread_mutex_lock(&mutex_cola_new);
+        eliminar_pcb_lista(cola_new, pcb->pid);
+        pthread_mutex_unlock(&mutex_cola_new);
+
+        sale_del_estado(pcb, NEW);
+
+        // detener_contador(pcb, NEW)
+        // !!!! EL TEMA DEL TIEMPO SE PUEDE USAR TOMANDO EL TIEMPO DE LOS LOGGERS !!!!
+
         mover_a_ready(pcb);
-        // log
         return 1;
     } else {
-        // se queda en new
-        // log
         return 0;
     }
 }
 
 void mover_a_ready(t_pcb_kernel* pcb) {
-    pthread_mutex_lock(&mutex_cola_new);
-    eliminar_pcb_lista(cola_new, pcb->pid);
-    pthread_mutex_unlock(&mutex_cola_new);
-
     pthread_mutex_lock(&mutex_cola_ready);
     list_add(cola_ready, pcb);
     pthread_mutex_unlock(&mutex_cola_ready);
 
-    aumentar_metrica(pcb, READY);
+    entra_a_nuevo_estado(pcb, READY);
 
     log_info(LOGGER_KERNEL, "Proceso %d movido a READY", pcb->pid);
 }
@@ -166,6 +196,8 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
     eliminar_pcb_lista(cola_ready, pcb->pid);
     pthread_mutex_unlock(&mutex_cola_ready);
 
+    sale_del_estado(pcb, READY);
+
     pthread_mutex_lock(&mutex_cola_exec);
     list_add(cola_exec, pcb);
     pthread_mutex_unlock(&mutex_cola_exec);
@@ -175,6 +207,8 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
     pthread_mutex_unlock(&mutex_lista_cpus);
 
     enviar_proceso_cpu(cpu_libre->socket_cpu_dispatch, pcb);
+
+    entra_a_nuevo_estado(pcb, EXEC);
 }
 
 void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
@@ -182,9 +216,65 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
     cpu_libre->pid_ejecutado = pid;
     for(int i=0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu_act = list_get(lista_cpus, i);
-        if(cpu_act->id == cpu_libre->id) {
+        if(strcmp(cpu_act->nombre, cpu_libre->nombre) == 0) {
             list_replace(lista_cpus, i, cpu_libre);
             return;
         }
     }
+}
+
+// ALGORITMO COLA NEW
+void intentar_inicializar_proceso_new() {
+    pthread_mutex_lock(&mutex_cola_new);
+
+    if(!list_is_empty(cola_new)) {
+        
+        t_pcb_kernel* pcb_actual = obtener_proceso_new();
+        pthread_mutex_unlock(&mutex_cola_new);
+
+        if(inicializar_proceso(pcb_actual) == 0) {
+            // Se queda en new
+        }
+
+    } else {
+        pthread_mutex_unlock(&mutex_cola_new);
+    }
+
+    intentar_mover_a_execute();
+}
+
+t_pcb_kernel* obtener_proceso_new() {
+    if(strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
+        t_pcb_kernel* pcb;
+
+        pthread_mutex_lock(&mutex_cola_sus_ready);
+
+        if(!list_is_empty(cola_sus_ready)) {
+            pcb = list_remove(cola_sus_ready, 0);
+        } else {
+            pcb = list_remove(cola_new, 0);
+        }
+
+        pthread_mutex_lock(&mutex_cola_sus_ready);
+
+        return pcb;
+    } else {
+        // TODO: Algoritmo PMCP
+    }
+    return NULL;
+}
+
+// ALGORITMOS CORTO PLAZO
+t_pcb_kernel* obtener_proceso_fifo() {
+    pthread_mutex_lock(&mutex_cola_ready);
+
+    if(list_size(cola_ready) == 0) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return NULL;
+    }
+
+    t_pcb_kernel* pcb_actual = list_remove(cola_ready, 0);
+    pthread_mutex_unlock(&mutex_cola_ready);
+
+    return pcb_actual;
 }
