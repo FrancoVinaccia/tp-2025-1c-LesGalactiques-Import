@@ -1,16 +1,51 @@
 #include "include/gestor.h"
 
-t_pcb_kernel* init_proc(char* path, int tamanio) {
-    t_pcb_kernel* pcb = crear_proceso(path, tamanio);
-    return pcb;
+void init_proc(char* path, int tamanio) {
+    crear_proceso(path, tamanio);
 }
 
-void io(char* nombre_io, int milisegundos, uint32_t pid) {
+void exit_proc(uint32_t pid) {
+    t_pcb_kernel* pcb = obtener_proceso(pid);
+    if(pcb == NULL) {
+        log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
+        return;
+    }
+
+    free(pcb->path);
+    
+    for(int i=0; i < list_size(pcb->metricas); i++) {
+        t_metrica* met = list_get(pcb->metricas, i);
+        free(met->metrica_estado);
+        free(met->metrica_tiempo);
+        free(met);
+    }
+
+    list_destroy(pcb->metricas);
+
+    free(pcb);
+
+    enviar_proceso_finalizado(socket_memoria, pid);
+
+    sem_wait(&sem_exit_proc);
+
+    pthread_mutex_lock(&mutex_mensaje); 
+    if(rta_proceso_fin == 1) {
+        log_info(LOGGER_KERNEL, "Proceso %d finalizado correctamente", pid);
+    } else {
+        log_error(LOGGER_KERNEL, "Error al finalizar el proceso %d", pid);
+    }
+    rta_proceso_fin = 0;
+    pthread_mutex_unlock(&mutex_mensaje);
+
+    intentar_inicializar_proceso_new();
+}
+
+void syscall_io(char* nombre_io, int milisegundos, uint32_t pid) {
     t_io* io = obtener_io(nombre_io);
 
     if(io == NULL) {
         log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
-        // process_exit(pid);
+        exit_proc(pid);
         return;
     }
 

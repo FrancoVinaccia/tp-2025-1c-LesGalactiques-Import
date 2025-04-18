@@ -30,7 +30,9 @@ extern int socket_server_io;
 
 extern sem_t sem_respuesta_io;
 extern sem_t sem_handshake_cpu;
-extern sem_t sem_mensaje_memoria;
+extern sem_t sem_espacio_memoria;
+extern sem_t sem_exit_proc;
+extern sem_t sem_dump_memory;
 
 extern pthread_mutex_t mutex_mensaje;
 
@@ -59,7 +61,9 @@ typedef struct {
 } t_temporizador;
 
 extern t_cpus* cpu_actual;
-extern int mensaje_proceso_memoria;
+extern int rta_proceso_memoria;
+extern int rta_proceso_fin;
+extern int rta_dump_memory;
 
 typedef struct {
     t_estado estado;
@@ -84,6 +88,18 @@ typedef struct{
     int tamanio;
     char* path;
 } t_pcb_kernel;
+
+typedef struct {
+    uint32_t pid;
+    char* path;
+    int tamanio;
+} t_init_proc;
+
+typedef struct {
+    uint32_t pid;
+    char* nombre_io;
+    int milisegundos;
+} t_syscall_io;
 
 void inicializar_config(char*);
 void iniciar_conexiones();

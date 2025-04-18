@@ -48,7 +48,13 @@ typedef enum {
     RESPUESTA_PROCESO,
     SOLICITUD_INSTRUCCION,
     INSTRUCCION,
-    PROCESO
+    PROCESO,
+    INIT_PROC,
+    IO,
+    MEMORY_DUMP,
+    EXIT_PROC,
+    RESPUESTA_LIBERAR_ESPACIO,
+    RESPUESTA_DUMP_MEMORY
 } op_code;
 
 typedef struct {

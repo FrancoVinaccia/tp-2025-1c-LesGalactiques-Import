@@ -101,11 +101,11 @@ t_list* iniciar_metricas_proceso() {
 
 int inicializar_proceso(t_pcb_kernel* pcb) {
     enviar_proceso_creado(pcb->pid, pcb->tamanio, pcb->path);
-    sem_wait(&sem_mensaje_memoria);
+    sem_wait(&sem_espacio_memoria);
 
     pthread_mutex_lock(&mutex_mensaje);
-    int mensaje_proceso = mensaje_proceso_memoria;
-    mensaje_proceso_memoria = 0;
+    int mensaje_proceso = rta_proceso_memoria;
+    rta_proceso_memoria = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
     if(mensaje_proceso == 1) {

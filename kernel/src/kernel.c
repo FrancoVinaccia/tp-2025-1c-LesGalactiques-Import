@@ -33,12 +33,16 @@ t_list* lista_ios;
 
 sem_t sem_respuesta_io;
 sem_t sem_handshake_cpu;
-sem_t sem_mensaje_memoria;
+sem_t sem_espacio_memoria;
+sem_t sem_exit_proc;
+sem_t sem_dump_memory;
 
 pthread_mutex_t mutex_mensaje;
 
 t_cpus* cpu_actual;
-int mensaje_proceso_memoria;
+int rta_proceso_memoria;
+int rta_proceso_fin;
+int rta_dump_memory;
 
 int main(int argc, char* argv[]){
 
@@ -143,7 +147,9 @@ void iniciar_conexiones() {
 void iniciar_kernel() {
     sem_init(&sem_respuesta_io, 0, 0);
     sem_init(&sem_handshake_cpu, 0, 0);
-    sem_init(&sem_mensaje_memoria, 0, 0);
+    sem_init(&sem_espacio_memoria, 0, 0);
+    sem_init(&sem_exit_proc, 0, 0);
+    sem_init(&sem_dump_memory, 0, 0);
 
     lista_cpus = list_create();
     lista_procesos = list_create();
@@ -264,12 +270,35 @@ void manejar_comu_memoria() {
                 int rta_p = recibir_entero(socket_memoria);
 
                 pthread_mutex_lock(&mutex_mensaje);
-                mensaje_proceso_memoria = rta_p;
+                rta_proceso_memoria = rta_p;
                 pthread_mutex_unlock(&mutex_mensaje);
 
-                sem_post(&sem_mensaje_memoria);
+                sem_post(&sem_espacio_memoria);
 
                 break;
+
+            case RESPUESTA_LIBERAR_ESPACIO:
+                int rta_liberar = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                rta_proceso_fin = rta_liberar;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_exit_proc);
+
+                break;
+
+            case RESPUESTA_DUMP_MEMORY:
+                int rta_dump = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                rta_dump_memory = rta_dump;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_dump_memory);
+
+                break;
+        
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
@@ -338,7 +367,47 @@ void* procesar_conexion_kernel(void* void_args) {
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
-                break;                
+                break;        
+                
+            // SYSCALLS
+            case INIT_PROC:
+                t_init_proc* init = recibir_init_proc(socket_cliente);
+                t_pcb_kernel* pcb = obtener_proceso(init->pid);
+
+                init_proc(init->path, init->tamanio);
+                free(init->path);
+                free(init);
+
+                sale_del_estado(pcb, EXEC);
+                mover_a_ready(pcb);
+
+                intentar_mover_a_execute();
+                break;
+
+            case IO:
+                t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                syscall_io(io->nombre_io, io->milisegundos, io->pid);
+
+                free(io->nombre_io);
+                free(io);
+
+                intentar_mover_a_execute();
+                break;
+
+            case MEMORY_DUMP:
+                //uint32_t pid_dump = recibir_pid(socket_cliente);
+                //t_pcb_kernel* pcb_dump = obtener_proceso(pid_dump);
+
+                dump_memory();
+
+                intentar_mover_a_execute();
+                break;
+
+            case EXIT_PROC:
+                uint32_t pid_exit = recibir_pid(socket_cliente);
+                exit_proc(pid_exit);
+
+                break;
 
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);

@@ -1,8 +1,9 @@
 #ifndef SYSCALL_H_
 #define SYSCALL_H_
 
-t_pcb_kernel* init_proc(char*, int);
-void io(char*, int, uint32_t);
+void init_proc(char*, int);
+void exit_proc(uint32_t);
+void syscall_io(char*, int, uint32_t);
 void empezar_contador_suspension(uint32_t, char*);
 t_pcb_kernel* obtener_proceso(uint32_t);
 void* ejecutar_temporizador(void*);
