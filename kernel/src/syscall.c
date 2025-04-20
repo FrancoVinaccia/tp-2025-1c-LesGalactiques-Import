@@ -1,7 +1,19 @@
 #include "include/gestor.h"
 
 void init_proc(char* path, int tamanio) {
-    crear_proceso(path, tamanio);
+    t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
+    
+    pthread_mutex_lock(&mutex_cola_sus_ready);
+    pthread_mutex_lock(&mutex_cola_new);
+
+    if(list_is_empty(cola_sus_ready) && list_size(cola_new) == 1) {
+        if(inicializar_proceso(nuevo_pcb) == 0) {
+            log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_cola_new);
+    pthread_mutex_unlock(&mutex_cola_sus_ready);
 }
 
 void exit_proc(uint32_t pid) {

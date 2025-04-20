@@ -227,19 +227,23 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
 
 // ALGORITMO COLA NEW
 void intentar_inicializar_proceso_new() {
+    pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
-    if(!list_is_empty(cola_new)) {
+    if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
         
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
+
         pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
 
         if(inicializar_proceso(pcb_actual) == 0) {
-            // Se queda en new
+            log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
         }
 
     } else {
         pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
     }
 
     intentar_mover_a_execute();
@@ -249,15 +253,11 @@ t_pcb_kernel* obtener_proceso_new() {
     if(strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
         t_pcb_kernel* pcb;
 
-        pthread_mutex_lock(&mutex_cola_sus_ready);
-
         if(!list_is_empty(cola_sus_ready)) {
             pcb = list_remove(cola_sus_ready, 0);
         } else {
             pcb = list_remove(cola_new, 0);
         }
-
-        pthread_mutex_lock(&mutex_cola_sus_ready);
 
         return pcb;
     } else {
