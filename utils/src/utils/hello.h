@@ -21,6 +21,8 @@
 #include <sys/mman.h>
 #include <dirent.h>
 
+#include <sys/time.h>
+
 /**
 * @brief Imprime un saludo por consola
 * @param quien Módulo desde donde se llama a la función

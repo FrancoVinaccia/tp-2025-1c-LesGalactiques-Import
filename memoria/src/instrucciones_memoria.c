@@ -6,7 +6,7 @@ t_list* asignar_instrucciones(t_proceso_memoria* proceso) {
     FILE* file = fopen(proceso->path, "r");
     if (file == NULL) {
         log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", proceso->path);
-        return;
+        return NULL;
     }
 
     char line[100];

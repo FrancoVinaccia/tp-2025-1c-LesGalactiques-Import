@@ -14,5 +14,6 @@ void enviar_peticion_io(int , op_code , uint32_t ,int);
 void enviar_proceso_creado(uint32_t, int ,char*);
 void enviar_proceso_cpu(int, t_pcb_kernel*);
 void enviar_proceso_finalizado(int, uint32_t);
+void enviar_dump_memory(int, t_pcb_kernel*);
 
 #endif //COMUNICACIONES_H_
