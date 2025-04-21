@@ -395,10 +395,10 @@ void* procesar_conexion_kernel(void* void_args) {
                 break;
 
             case MEMORY_DUMP:
-                //uint32_t pid_dump = recibir_pid(socket_cliente);
-                //t_pcb_kernel* pcb_dump = obtener_proceso(pid_dump);
+                uint32_t pid_dump = recibir_pid(socket_cliente);
+                t_pcb_kernel* pcb_dump = obtener_proceso(pid_dump);
 
-                dump_memory();
+                dump_memory(pcb_dump);
 
                 intentar_mover_a_execute();
                 break;

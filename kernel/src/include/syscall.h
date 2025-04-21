@@ -11,8 +11,6 @@ void manejar_fin_io(uint32_t);
 t_io* obtener_io(char*);
 bool esta_blockeado(uint32_t);
 void mover_a_suspend_blocked(uint32_t);
-
-// TODO
-void dump_memory();
+void dump_memory(t_pcb_kernel*);
 
 #endif //SYSCALL_H_

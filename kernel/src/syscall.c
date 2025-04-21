@@ -191,6 +191,22 @@ void manejar_fin_io(uint32_t pid) {
     }
 }
 
-void dump_memory() {
+void dump_memory(t_pcb_kernel* pcb) {
+    enviar_dump_memory(socket_memoria, pcb);
 
+    sem_wait(&sem_dump_memory);
+    pthread_mutex_lock(&mutex_mensaje);
+    if(rta_dump_memory == 1) {
+        rta_dump_memory = 0;
+        pthread_mutex_unlock(&mutex_mensaje);
+
+        log_info(LOGGER_KERNEL, "Dump de memoria realizado correctamente");
+        mover_a_ready(pcb);
+    } else {
+        rta_dump_memory = 0;
+        pthread_mutex_unlock(&mutex_mensaje);
+
+        log_error(LOGGER_KERNEL, "Error al realizar el dump de memoria");
+        exit_proc(pcb->pid);
+    }
 }

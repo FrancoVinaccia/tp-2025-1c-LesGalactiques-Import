@@ -46,25 +46,6 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     return pcb;
 }
 
-void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
-    t_metrica* metrica = list_get(pcb->metricas, estado);
-
-    metrica->metrica_estado->cant_entradas ++;
-    metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
-
-    list_replace(pcb->metricas, estado, metrica);
-}
-
-void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
-    t_metrica* metrica = list_get(pcb->metricas, estado);
-
-    metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
-    double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
-    metrica->metrica_tiempo->tiempo_total += dif;
-
-    list_replace(pcb->metricas, estado, metrica);
-}
-
 uint32_t asignar_pid() {
     pthread_mutex_lock(&mutex_pid);
     uint32_t pid = pid_actual;
@@ -214,12 +195,11 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
 }
 
 void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
-    cpu_libre->esta_ocpuada = true;
-    cpu_libre->pid_ejecutado = pid;
-    for(int i=0; i < list_size(lista_cpus); i++) {
+    for (int i = 0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu_act = list_get(lista_cpus, i);
-        if(strcmp(cpu_act->nombre, cpu_libre->nombre) == 0) {
-            list_replace(lista_cpus, i, cpu_libre);
+        if (strcmp(cpu_act->nombre, cpu_libre->nombre) == 0) {
+            cpu_act->esta_ocpuada = true;
+            cpu_act->pid_ejecutado = pid;
             return;
         }
     }
@@ -289,9 +269,28 @@ t_pcb_kernel* obtener_proceso_srt() {
     return NULL;
 }
 
-double obtener_tiempo_actual() {
-    return 0.0;
+// Metricas de Tiempo
+void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
+    t_metrica* metrica = list_get(pcb->metricas, estado);
+
+    metrica->metrica_estado->cant_entradas++;
+    metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
 }
+
+void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
+    t_metrica* metrica = list_get(pcb->metricas, estado);
+
+    metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
+    double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
+    metrica->metrica_tiempo->tiempo_total += dif;
+}
+
+double obtener_tiempo_actual() {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return tv.tv_sec + tv.tv_usec / 1e6;
+}
+
 double calcular_dif_tiempos(double tiempo_inicial, double tiempo_final) {
-    return 0.0;
+    return tiempo_final - tiempo_inicial;
 }
