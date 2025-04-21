@@ -18,15 +18,27 @@ int ENTRADAS_CACHE;
 char* REEMPLAZO_CACHE;
 int RETARDO_CACHE;
 char* LOG_LEVEL;
+
 int socket_dispatch_kernel;
 int socket_interrupt_kernel;
 int socket_memoria;
+
+sem_t sem_instruccion;
+
+pthread_mutex_t mutex_syscall;
+pthread_mutex_t mutex_respuesta;
+pthread_mutex_t mutex_interrupcion;
+
+t_list* lista_procesos;
+
+t_instruccion* inst_actual = NULL;
 
 int main(int argc, char* argv[]) {
     inicializar_config("cpu");
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
     iniciar_conexiones();
+    iniciar_cpu();
 
     pthread_exit(NULL);
 
@@ -52,6 +64,16 @@ void inicializar_config(char* arg) {
     RETARDO_CACHE= config_get_int_value(CONFIG_CPU, "RETARDO_CACHE");
     LOG_LEVEL = config_get_string_value(CONFIG_CPU, "LOG_LEVEL");
 
+}
+
+void iniciar_cpu() {
+    sem_init(&sem_instruccion, 0, 0);
+    
+    lista_procesos = list_create();
+
+    pthread_mutex_init(&mutex_syscall, NULL);
+    pthread_mutex_init(&mutex_respuesta, NULL);
+    pthread_mutex_init(&mutex_interrupcion, NULL;)
 }
 
 void iniciar_conexiones() {
@@ -118,6 +140,15 @@ void manejar_comu_dispatch() {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_CPU, "Hanshake Kernel recibido");
                 break;
+
+            case PROCESO:
+                uint32_t pid_proceso = recibir_pid(socket_dispatch_kernel);
+                t_pcb_cpu* pcb = obtener_proceso(pid_proceso);
+
+                ejecutar_ciclo_instruccion(pcb);
+
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
@@ -158,6 +189,18 @@ void manejar_comu_memoria() {
             case HANDSHAKE_MEMORIA:
                 log_info(LOGGER_CPU, "Hanshake Memoria recibido");
                 break;
+
+            case INSTRUCCION:
+                t_instruccion* inst = recibir_instruccion(socket_memoria);
+
+                pthread_mutex_lock(&mutex_respuesta);
+                inst_actual = inst;
+                pthread_mutex_unlock(&mutex_respuesta);
+
+                sem_post(sem_instruccion);
+
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;

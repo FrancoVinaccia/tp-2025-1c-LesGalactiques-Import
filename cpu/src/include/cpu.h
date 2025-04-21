@@ -25,8 +25,30 @@ extern int socket_dispatch_kernel;
 extern int socket_interrupt_kernel;
 extern int socket_memoria;
 
+extern pthread_mutex_t mutex_syscall;
+extern pthread_mutex_t mutex_respuesta;
+extern pthread_mutex_t mutex_interrupcion;
+
+extern sem_t sem_instruccion;
+
+extern t_list* lista_procesos;
+
+extern t_instruccion* inst_actual;
+
+typedef struct {
+    uint32_t pid;
+    int pc;
+} t_pcb_cpu;
+
+typedef struct {
+    char* nombre;
+    char* param1;
+    char* param2;
+} t_instruccion;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
+void iniciar_cpu();
 void* manejar_comunicaciones_dispatch();
 void* manejar_comunicaciones_interrupt();
 void* manejar_comunicaciones_memoria();

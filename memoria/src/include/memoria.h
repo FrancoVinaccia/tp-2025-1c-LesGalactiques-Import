@@ -47,7 +47,7 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
-    uint32_t pc;
+    int pc;
 } t_pedido_instruccion;
 
 #endif //MEMORIA_H_

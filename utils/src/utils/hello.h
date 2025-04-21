@@ -59,6 +59,17 @@ typedef enum {
     RESPUESTA_DUMP_MEMORY
 } op_code;
 
+typedef enum {
+    NOOP,
+    WRITE,
+    READ,
+    GOTO,
+    IO,
+    INIT_PROC,
+    DUMP_MEMORY,
+    EXIT
+} instrucciones;
+
 typedef struct {
 	int size;
 	void* stream;
@@ -76,7 +87,8 @@ typedef enum {
     EXIT,
     BLOCKED,
     SUSP_READY,
-    SUSP_BLOCKED
+    SUSP_BLOCKED,
+    ERROR_INSTRUCCION
 } t_estado;
 
 // Funciones Conexiones
