@@ -370,7 +370,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 break;        
                 
             // SYSCALLS
-            case INIT_PROC:
+            case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
 
@@ -384,7 +384,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            case IO:
+            case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
                 syscall_io(io->nombre_io, io->milisegundos, io->pid);
 
@@ -394,7 +394,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            case MEMORY_DUMP:
+            case SYSCALL_MEMORY_DUMP:
                 uint32_t pid_dump = recibir_pid(socket_cliente);
                 t_pcb_kernel* pcb_dump = obtener_proceso(pid_dump);
 
@@ -403,7 +403,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            case EXIT_PROC:
+            case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
                 exit_proc(pid_exit);
 

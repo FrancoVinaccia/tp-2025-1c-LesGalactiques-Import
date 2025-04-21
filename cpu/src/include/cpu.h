@@ -33,8 +33,6 @@ extern sem_t sem_instruccion;
 
 extern t_list* lista_procesos;
 
-extern t_instruccion* inst_actual;
-
 typedef struct {
     uint32_t pid;
     int pc;
@@ -45,6 +43,8 @@ typedef struct {
     char* param1;
     char* param2;
 } t_instruccion;
+
+extern t_instruccion* inst_actual;
 
 void inicializar_config(char*);
 void iniciar_conexiones();

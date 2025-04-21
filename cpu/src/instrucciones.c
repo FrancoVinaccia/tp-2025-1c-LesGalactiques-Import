@@ -38,7 +38,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
 
         // Verifica si se necesita realizar un check_interrupt
         pthread_mutex_lock(&mutex_interrupcion);
-        if(check_interrupt()) {
+        if(check_interrupt(pcb, inst)) {
             pthread_mutex_unlock(&mutex_interrupcion);
             return;
         }
@@ -51,7 +51,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
 t_instruccion* fetch(uint32_t pid, int pc) {
     pedir_instruccion_memoria(pid, pc);
 
-    sem_wait(sem_instruccion);
+    sem_wait(&sem_instruccion);
 
     pthread_mutex_lock(&mutex_respuesta);
     t_instruccion* inst = inst_actual;
@@ -93,7 +93,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             /* code */
             break;
 
-        case EXIT:
+        case INST_EXIT:
             /* code */
             break;
 
@@ -118,7 +118,7 @@ instrucciones string_to_enum(char* nombre) {
     } else if (strcmp(nombre, "DUMP_MEMORY") == 0) {
         return DUMP_MEMORY;
     } else if (strcmp(nombre, "EXIT") == 0) {
-        return EXIT;
+        return INST_EXIT;
     } else {
         return ERROR_INSTRUCCION;
     }

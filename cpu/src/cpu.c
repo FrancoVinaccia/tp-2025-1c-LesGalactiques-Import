@@ -73,7 +73,7 @@ void iniciar_cpu() {
 
     pthread_mutex_init(&mutex_syscall, NULL);
     pthread_mutex_init(&mutex_respuesta, NULL);
-    pthread_mutex_init(&mutex_interrupcion, NULL;)
+    pthread_mutex_init(&mutex_interrupcion, NULL);
 }
 
 void iniciar_conexiones() {
@@ -197,7 +197,7 @@ void manejar_comu_memoria() {
                 inst_actual = inst;
                 pthread_mutex_unlock(&mutex_respuesta);
 
-                sem_post(sem_instruccion);
+                sem_post(&sem_instruccion);
 
                 break;
 

@@ -51,10 +51,12 @@ typedef enum {
     SOLICITUD_INSTRUCCION,
     INSTRUCCION,
     PROCESO,
-    INIT_PROC,
-    IO,
-    MEMORY_DUMP,
     EXIT_PROC,
+    MEMORY_DUMP,
+    SYSCALL_INIT_PROC,
+    SYSCALL_IO,
+    SYSCALL_MEMORY_DUMP,
+    SYSCALL_EXIT_PROC,
     RESPUESTA_LIBERAR_ESPACIO,
     RESPUESTA_DUMP_MEMORY
 } op_code;
@@ -67,7 +69,7 @@ typedef enum {
     IO,
     INIT_PROC,
     DUMP_MEMORY,
-    EXIT
+    INST_EXIT
 } instrucciones;
 
 typedef struct {
