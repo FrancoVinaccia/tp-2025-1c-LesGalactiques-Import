@@ -3,26 +3,13 @@
 bool hay_syscall = false;
 bool hay_interrupcion = false;
 
-t_pcb_cpu* obtener_proceso(uint32_t pid) {
-    if(pid > list_size(lista_procesos) - 1) {
-        t_pcb_cpu* pcb = malloc(sizeof(t_pcb_cpu));
-        pcb->pid = pid;
-        pcb->pc = 0;
-        list_add(lista_procesos, pcb);
-        return pcb;
-    } else {
-        t_pcb_cpu* pcb = list_get(lista_procesos, pid);
-        return pcb;
-    }
-    return NULL;
-}
-
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     while(1) {
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
             log_error(LOGGER_CPU, "Error al obtener la instrucción. Terminando ciclo.");
+            free(pcb);
             return;
         }
 
@@ -32,6 +19,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
         if(hay_syscall) {
             pthread_mutex_unlock(&mutex_syscall);
             liberar_instruccion(inst);
+            free(pcb);
             return;
         }
         pthread_mutex_unlock(&mutex_syscall);
@@ -40,6 +28,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
         pthread_mutex_lock(&mutex_interrupcion);
         if(check_interrupt(pcb, inst)) {
             pthread_mutex_unlock(&mutex_interrupcion);
+            free(pcb);
             return;
         }
         pthread_mutex_unlock(&mutex_interrupcion);
@@ -65,36 +54,56 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
     instrucciones codigo = string_to_enum(inst->nombre);
     switch (codigo) {
         case NOOP:
-            /* code */
+            // No hace nada
+            loguear_y_sumar_pc(pcb, inst);
             break;
         
         case WRITE:
             /* code */
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         case READ:
             /* code */
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         case GOTO:
-            /* code */
+            logear_y_sumar_pc(pcb, inst);
+            inst_goto(pcb, inst);
             break;
 
         // Syscalls
         case IO:
-            /* code */
+            pthread_mutex_lock(&mutex_syscall);
+            hay_syscall = true;
+            pthread_mutex_unlock(&mutex_syscall);
+
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         case INIT_PROC:
-            /* code */
+            pthread_mutex_lock(&mutex_syscall);
+            hay_syscall = true;
+            pthread_mutex_unlock(&mutex_syscall);
+
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         case DUMP_MEMORY:
-            /* code */
+            pthread_mutex_lock(&mutex_syscall);
+            hay_syscall = true;
+            pthread_mutex_unlock(&mutex_syscall);
+
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         case INST_EXIT:
-            /* code */
+            pthread_mutex_lock(&mutex_syscall);
+            hay_syscall = true;
+            pthread_mutex_unlock(&mutex_syscall);
+
+            loguear_y_sumar_pc(pcb, inst);
             break;
 
         default:
@@ -124,11 +133,10 @@ instrucciones string_to_enum(char* nombre) {
     }
 }
 
-
 bool check_interrupt(t_pcb_cpu* pcb_actual, t_instruccion* inst_actual) {
     if(hay_interrupcion) {
         log_info(LOGGER_CPU, "## Llega interrupción al puerto Interrupt");
-        devolver_control_a_kernel(pcb_actual, inst_actual);
+        devolver_control_a_kernel(pcb_actual);
         liberar_instruccion(inst_actual);
         hay_interrupcion = false;
         return true;
@@ -141,4 +149,49 @@ void liberar_instruccion(t_instruccion* inst) {
     free(inst->param1);
     free(inst->param2);
     free(inst);
+}
+
+void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
+    if(strcmp(inst->param1, "") == 0) {
+        log_warning(LOGGER_CPU, "## PID: <%d> - Ejecutando: <%s>", pcb->pid, inst->nombre);
+    } else if(strcmp(inst->param2, "") == 0) {
+        log_warning(LOGGER_CPU, "## PID: <%d> - Ejecutando: <%s> - <%s>", pcb->pid, inst->nombre, inst->param1);
+    } else {
+        log_warning(LOGGER_CPU, "## PID: <%d> - Ejecutando: <%s> - <%s> - <%s>", pcb->pid, inst->nombre, inst->param1, inst->param2);
+    }
+    pcb->pc++;
+}
+
+// Instrucciones
+void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
+    // TODO
+}
+
+void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
+    // TODO
+}
+
+void inst_goto(t_pcb_cpu* pcb, t_instruccion* inst) {
+    int nuevo_pc = atoi(inst->param1);
+    if(nuevo_pc >= 0) {
+        pcb->pc = nuevo_pc;
+        return;
+    }
+    log_error(LOGGER_CPU, "Pasaste un nro negativo");
+}
+
+void io(t_pcb_cpu* pcb, t_instruccion* inst) {
+    enviar_syscall_io_kernel(socket_dispatch_kernel, pcb, inst);
+}
+
+void init_proc(t_pcb_cpu* pcb, t_instruccion* inst) {
+    enviar_syscall_init_kernel(socket_dispatch_kernel, pcb, inst);
+}
+
+void dump_memory(t_pcb_cpu* pcb, t_instruccion* inst) {
+    enviar_syscall_dump_kernel(socket_dispatch_kernel, pcb);
+}
+
+void exit_proc(t_pcb_cpu* pcb, t_instruccion* inst) {
+    enviar_syscall_exit_kernel(socket_dispatch_kernel, pcb);
 }

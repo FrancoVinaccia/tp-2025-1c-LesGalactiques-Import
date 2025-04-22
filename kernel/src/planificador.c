@@ -23,6 +23,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
 
     pcb->pid = asignar_pid();
+    pcb->pc = 0;
     pcb->metricas = list_create();
     t_list* lista_metricas = iniciar_metricas_proceso();
     pcb->metricas = lista_metricas;
@@ -203,6 +204,18 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
             return;
         }
     }
+}
+
+void marcar_cpu_libre(int socket_cliente) {
+    pthread_mutex_lock(&mutex_lista_cpus);
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpu = list_get(lista_cpus, i);
+        if(cpu->socket_cpu_dispatch == socket_cliente) {
+            cpu->esta_ocpuada = false;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_cpus);
 }
 
 // ALGORITMO COLA NEW

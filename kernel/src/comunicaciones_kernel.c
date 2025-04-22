@@ -37,6 +37,9 @@ t_init_proc* deserializar_init_proc(t_buffer* buffer) {
     memcpy(&init_proc->pid, stream + desplazamiento, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
+    memcpy(&init_proc->pc, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
     int tam_path;
     memcpy(&tam_path, stream + desplazamiento, sizeof(int));
     desplazamiento += sizeof(int);
@@ -65,6 +68,9 @@ t_syscall_io* deserializar_syscall_io(t_buffer* buffer) {
     memcpy(&syscall_io->pid, stream + desplazamiento, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
+    memcpy(&syscall_io->pc, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
     int tam_nombre_io;
     memcpy(&tam_nombre_io, stream + desplazamiento, sizeof(int));
     desplazamiento += sizeof(int);
@@ -76,6 +82,26 @@ t_syscall_io* deserializar_syscall_io(t_buffer* buffer) {
     memcpy(&syscall_io->milisegundos, stream + desplazamiento, sizeof(int));
 
     return syscall_io;
+}
+
+t_memory_dump* recibir_memory_dump(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_memory_dump* memory_dump = deserializar_memory_dump(paquete->buffer);
+    eliminar_paquete(paquete);
+    return memory_dump;
+}
+
+t_memory_dump* deserializar_memory_dump(t_buffer* buffer) {
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+    t_memory_dump* memory_dump = malloc(sizeof(t_memory_dump));
+
+    memcpy(&memory_dump->pid, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&memory_dump->pc, stream + desplazamiento, sizeof(int));
+
+    return memory_dump;
 }
 
 // ENVIO DE PAQUETES
@@ -124,10 +150,14 @@ void enviar_proceso_creado(uint32_t pid, int tamanio, char* path) {
 void enviar_proceso_cpu(int socket, t_pcb_kernel* pcb) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(PROCESO);
 
-    paquete->buffer->size = sizeof(uint32_t);
+    paquete->buffer->size = sizeof(uint32_t) + sizeof(int);
     paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
 
     memcpy(paquete->buffer->stream, &pcb->pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pcb->pc, sizeof(int));
 
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_KERNEL, "Error al enviar el proceso a cpu");

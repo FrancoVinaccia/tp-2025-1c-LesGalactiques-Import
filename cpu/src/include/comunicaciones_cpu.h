@@ -2,11 +2,17 @@
 #define COMUNICACIONES_H_
 
 // RECIBIR PAQUETES
+t_pcb_cpu* recibir_proceso(int);
+t_pcb_cpu* deserializar_proceso(t_buffer*);
 t_instruccion* recibir_instruccion(int);
 t_instruccion* deserializar_instruccion(t_buffer*);
 
 // ENVIO DE PAQUETES
 void pedir_instruccion_memoria(uint32_t, int);
-void devolver_control_a_kernel();
+void enviar_syscall_io_kernel(int, t_pcb_cpu*, t_instruccion*);
+void enviar_syscall_init_kernel(int, t_pcb_cpu*, t_instruccion*);
+void enviar_syscall_dump_kernel(int, t_pcb_cpu*);
+void enviar_syscall_exit_kernel(int, t_pcb_cpu*);
+void devolver_control_a_kernel(t_pcb_cpu*);
 
 #endif //COMUNICACIONES_H_

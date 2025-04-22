@@ -84,6 +84,7 @@ typedef struct {
 
 typedef struct{
     uint32_t pid;
+    int pc;
     t_list* metricas;
     int tamanio;
     char* path;
@@ -91,15 +92,22 @@ typedef struct{
 
 typedef struct {
     uint32_t pid;
+    int pc;
     char* path;
     int tamanio;
 } t_init_proc;
 
 typedef struct {
     uint32_t pid;
+    int pc
     char* nombre_io;
     int milisegundos;
 } t_syscall_io;
+
+typedef struct {
+    uint32_t pid;
+    int pc;
+} t_memory_dump;
 
 void inicializar_config(char*);
 void iniciar_conexiones();

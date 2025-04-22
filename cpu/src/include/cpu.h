@@ -31,8 +31,6 @@ extern pthread_mutex_t mutex_interrupcion;
 
 extern sem_t sem_instruccion;
 
-extern t_list* lista_procesos;
-
 typedef struct {
     uint32_t pid;
     int pc;

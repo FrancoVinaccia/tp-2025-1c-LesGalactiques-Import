@@ -29,8 +29,6 @@ pthread_mutex_t mutex_syscall;
 pthread_mutex_t mutex_respuesta;
 pthread_mutex_t mutex_interrupcion;
 
-t_list* lista_procesos;
-
 t_instruccion* inst_actual = NULL;
 
 int main(int argc, char* argv[]) {
@@ -68,8 +66,6 @@ void inicializar_config(char* arg) {
 
 void iniciar_cpu() {
     sem_init(&sem_instruccion, 0, 0);
-    
-    lista_procesos = list_create();
 
     pthread_mutex_init(&mutex_syscall, NULL);
     pthread_mutex_init(&mutex_respuesta, NULL);
@@ -142,8 +138,7 @@ void manejar_comu_dispatch() {
                 break;
 
             case PROCESO:
-                uint32_t pid_proceso = recibir_pid(socket_dispatch_kernel);
-                t_pcb_cpu* pcb = obtener_proceso(pid_proceso);
+                t_pcb_cpu* pcb = recibir_proceso(socket_dispatch_kernel);
 
                 ejecutar_ciclo_instruccion(pcb);
 

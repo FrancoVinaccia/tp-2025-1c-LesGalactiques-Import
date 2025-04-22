@@ -334,7 +334,7 @@ void* procesar_conexion_kernel(void* void_args) {
                 io_nueva->socket = socket_cliente;
 
                 list_add(lista_ios, io_nueva);
-                
+               
                 log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
 
                 break;
@@ -368,11 +368,20 @@ void* procesar_conexion_kernel(void* void_args) {
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
                 break;        
-                
+
+            case DEVOLVER_CONTROL_KERNEL:
+                // recibir_devolucion_control
+
+                intentar_mover_a_execute();
+                marcar_cpu_libre(socket_cliente);
+                break;
+            
             // SYSCALLS
+            // TODO: MARCAR CPU COMO LIBRE
             case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
+                pcb->pc = init->pc;
 
                 init_proc(init->path, init->tamanio);
                 free(init->path);
@@ -380,31 +389,41 @@ void* procesar_conexion_kernel(void* void_args) {
 
                 sale_del_estado(pcb, EXEC);
                 mover_a_ready(pcb);
-
+                
+                marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
                 break;
 
             case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                t_pcb_kernel* pcb = obtener_proceso(io->pid);
+                pcb->pc = io->pc;
+
                 syscall_io(io->nombre_io, io->milisegundos, io->pid);
 
                 free(io->nombre_io);
                 free(io);
 
+                marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
                 break;
 
             case SYSCALL_MEMORY_DUMP:
-                uint32_t pid_dump = recibir_pid(socket_cliente);
-                t_pcb_kernel* pcb_dump = obtener_proceso(pid_dump);
+                t_memory_dump* memory_dump = recibir_memory_dump(socket_cliente);
+                t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
+                pcb_dump->pc = memory_dump->pc;
 
                 dump_memory(pcb_dump);
 
+                free(memory_dump);
+
+                marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
                 break;
 
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
+                marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
 
                 break;
