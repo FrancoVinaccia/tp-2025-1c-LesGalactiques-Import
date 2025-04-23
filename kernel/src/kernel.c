@@ -396,8 +396,8 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
-                t_pcb_kernel* pcb = obtener_proceso(io->pid);
-                pcb->pc = io->pc;
+                t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
+                pcb_io->pc = io->pc;
 
                 syscall_io(io->nombre_io, io->milisegundos, io->pid);
 

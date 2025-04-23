@@ -55,17 +55,17 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
     switch (codigo) {
         case NOOP:
             // No hace nada
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
         
         case WRITE:
             /* code */
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         case READ:
             /* code */
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         case GOTO:
@@ -79,7 +79,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             hay_syscall = true;
             pthread_mutex_unlock(&mutex_syscall);
 
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         case INIT_PROC:
@@ -87,7 +87,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             hay_syscall = true;
             pthread_mutex_unlock(&mutex_syscall);
 
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         case DUMP_MEMORY:
@@ -95,7 +95,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             hay_syscall = true;
             pthread_mutex_unlock(&mutex_syscall);
 
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         case INST_EXIT:
@@ -103,7 +103,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             hay_syscall = true;
             pthread_mutex_unlock(&mutex_syscall);
 
-            loguear_y_sumar_pc(pcb, inst);
+            logear_y_sumar_pc(pcb, inst);
             break;
 
         default:

@@ -99,7 +99,7 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
-    int pc
+    int pc;
     char* nombre_io;
     int milisegundos;
 } t_syscall_io;

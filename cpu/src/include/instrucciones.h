@@ -12,7 +12,7 @@ void execute(int socket, t_instruccion*, t_pcb_cpu*);
 instrucciones string_to_enum(char*);
 bool check_interrupt(t_pcb_cpu*, t_instruccion*);
 void liberar_instruccion(t_instruccion*);
-void loguear_y_sumar_pc(t_pcb_cpu*, t_instruccion*);
+void logear_y_sumar_pc(t_pcb_cpu*, t_instruccion*);
 
 // Instrucciones
 void inst_goto(t_pcb_cpu*, t_instruccion*);

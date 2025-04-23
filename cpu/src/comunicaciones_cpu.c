@@ -18,7 +18,7 @@ t_pcb_cpu* deserializar_proceso(t_buffer* buffer) {
 
     memcpy(&pcb_cpu->pc, stream + desplazamiento, sizeof(int));
 
-    return pcb_cpu
+    return pcb_cpu;
 }
 
 t_instruccion* recibir_instruccion(int socket) {
@@ -168,7 +168,7 @@ void enviar_syscall_exit_kernel(int socket, t_pcb_cpu* pcb) {
     eliminar_paquete(paquete);
 }
 
-void devolver_control_a_kernel(t_pcb_cpu pcb) {
+void devolver_control_a_kernel(t_pcb_cpu* pcb) {
     log_info(LOGGER_CPU, "Devolviendo control al Kernel...");
 
     t_paquete *paquete = crear_paquete_con_codigo_de_operacion(DEVOLVER_CONTROL_KERNEL);
