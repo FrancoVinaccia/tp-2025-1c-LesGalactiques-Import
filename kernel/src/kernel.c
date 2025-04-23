@@ -51,7 +51,7 @@ int main(int argc, char* argv[]){
         return -1;
     }
 
-    int tamanio_proceso = atoi(argv[3]);
+    int tamanio_proceso = atoi(argv[2]);
     
     inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
@@ -59,7 +59,7 @@ int main(int argc, char* argv[]){
     iniciar_conexiones();
     iniciar_kernel();
 
-    t_pcb_kernel* pcb = crear_proceso(argv[2], tamanio_proceso);
+    t_pcb_kernel* pcb = crear_proceso(argv[1], tamanio_proceso);
     if(inicializar_proceso(pcb) == 0) {
         log_error(LOGGER_KERNEL, "ERROR al asignar el espacio de memoria inicial");
         return -1;
