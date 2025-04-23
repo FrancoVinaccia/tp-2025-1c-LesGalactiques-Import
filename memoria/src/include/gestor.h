@@ -6,5 +6,5 @@
 #include "comunicaciones_memoria.h"
 #include "manejo_memoria.h"
 #include "instrucciones_memoria.h"
-
+ 
 #endif //GESTOR_H_
