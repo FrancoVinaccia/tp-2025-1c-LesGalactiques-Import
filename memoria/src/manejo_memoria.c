@@ -22,6 +22,6 @@ void inicializar_memoria_usuario() {
         log_error(LOGGER_MEMORIA, "Error al inicializar la memoria de usuario");
         exit(EXIT_FAILURE);
     }
-    memset(memoria_sistema, 0, TAM_MEMORIA);
+    memset(memoria_usuario, 0, TAM_MEMORIA);
     log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d", TAM_MEMORIA);
 }

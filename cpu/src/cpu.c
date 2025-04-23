@@ -43,6 +43,7 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
+
 void inicializar_config(char* arg) {
     char config_path[256];
     strcpy(config_path, "../configs/");
