@@ -163,6 +163,16 @@ void* procesar_conexion_memoria(void* void_args) {
                 }
 
                 break;
+
+            case FIN_PROCESO:
+                t_proceso_memoria* proceso_a_eliminar = recibir_proceso(socket_cliente);
+
+                int rta = liberar_espacio_memoria(proceso_a_eliminar);
+
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta);
+
+                break;
+                
                 
             // COMUNICACION CPU
             case SOLICITUD_INSTRUCCION:
