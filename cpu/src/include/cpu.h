@@ -44,6 +44,8 @@ typedef struct {
 
 extern t_instruccion* inst_actual;
 
+extern char* nombre_cpu;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
 void iniciar_cpu();

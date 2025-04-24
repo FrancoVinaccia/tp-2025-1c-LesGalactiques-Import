@@ -31,6 +31,7 @@ t_list* lista_cpus;
 t_list* lista_procesos;
 t_list* lista_ios;
 
+sem_t sem_cpu;
 sem_t sem_respuesta_io;
 sem_t sem_handshake_cpu;
 sem_t sem_espacio_memoria;
@@ -58,6 +59,8 @@ int main(int argc, char* argv[]){
     
     iniciar_conexiones();
     iniciar_kernel();
+
+    sem_wait(&sem_cpu);
 
     t_pcb_kernel* pcb = crear_proceso(argv[1], tamanio_proceso);
     if(inicializar_proceso(pcb) == 0) {
@@ -141,6 +144,7 @@ void iniciar_conexiones() {
 }
 
 void iniciar_kernel() {
+    sem_init(&sem_cpu, 0, 0);
     sem_init(&sem_respuesta_io, 0, 0);
     sem_init(&sem_handshake_cpu, 0, 0);
     sem_init(&sem_espacio_memoria, 0, 0);
@@ -305,6 +309,8 @@ void manejar_comu_memoria() {
 void* procesar_conexion_kernel(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
+    char* server_name = strdup(args->server_name);
+    free(args->server_name);
     free(args);
     crear_hilo_para_respuesta(socket_cliente);
 
@@ -363,6 +369,12 @@ void* procesar_conexion_kernel(void* void_args) {
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
+
+                log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
+
+                if(list_size(lista_cpus) == 1) {
+                    sem_post(&sem_cpu);
+                }
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
@@ -378,6 +390,8 @@ void* procesar_conexion_kernel(void* void_args) {
                 t_init_proc* init = recibir_init_proc(socket_cliente);
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall init_proc");
 
                 init_proc(init->path, init->tamanio);
                 free(init->path);
@@ -395,6 +409,8 @@ void* procesar_conexion_kernel(void* void_args) {
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
                 pcb_io->pc = io->pc;
 
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
+
                 syscall_io(io->nombre_io, io->milisegundos, io->pid);
 
                 free(io->nombre_io);
@@ -409,6 +425,8 @@ void* procesar_conexion_kernel(void* void_args) {
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
 
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall memory_dump");
+
                 dump_memory(pcb_dump);
 
                 free(memory_dump);
@@ -419,13 +437,16 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall exit_proc");
+
                 marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
 
                 break;
 
             default:
-                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", server_name, cod);
                 break;
         }
     }

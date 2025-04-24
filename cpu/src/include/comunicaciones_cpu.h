@@ -8,6 +8,7 @@ t_instruccion* recibir_instruccion(int);
 t_instruccion* deserializar_instruccion(t_buffer*);
 
 // ENVIO DE PAQUETES
+void enviar_handshake_cpu(int, op_code);
 void pedir_instruccion_memoria(uint32_t, int);
 void enviar_syscall_io_kernel(int, t_pcb_cpu*, t_instruccion*);
 void enviar_syscall_init_kernel(int, t_pcb_cpu*, t_instruccion*);

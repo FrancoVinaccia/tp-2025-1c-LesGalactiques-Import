@@ -28,6 +28,7 @@ extern int socket_server_dispatch;
 extern int socket_server_interrupt;
 extern int socket_server_io;
 
+extern sem_t sem_cpu;
 extern sem_t sem_respuesta_io;
 extern sem_t sem_handshake_cpu;
 extern sem_t sem_espacio_memoria;

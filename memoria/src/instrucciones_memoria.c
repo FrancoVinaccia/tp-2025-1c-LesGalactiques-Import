@@ -4,12 +4,12 @@ t_list* asignar_instrucciones(t_proceso_memoria* proceso) {
     t_list* lista_instrucciones = list_create();
     char path[256];
     // strcpy(path, "/home/utnso/scripts-pruebas/");
-    strcpy(path, "../../utils/tests");
-    strcpy(path, proceso->path); 
+    strcpy(path, "../../utils/tests/");
+    strcat(path, proceso->path);
 
     FILE* file = fopen(path, "r");
     if (file == NULL) {
-        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", proceso->path);
+        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", path);
         return NULL;
     }
 

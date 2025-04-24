@@ -60,6 +60,24 @@ t_instruccion* deserializar_instruccion(t_buffer* buffer) {
 }
 
 // ENVIO DE PAQUETES
+void enviar_handshake_cpu(int socket, op_code codigo) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+    uint32_t tamanio_nombre = strlen(nombre_cpu) + 1;
+
+    paquete->buffer->size = sizeof(uint32_t) + tamanio_nombre;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tamanio_nombre, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + desplazamiento, nombre_cpu, tamanio_nombre);
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_CPU, "Error al enviar el Handshake a Kernel");
+    }
+    eliminar_paquete(paquete);
+}
+
 void pedir_instruccion_memoria(uint32_t pid, int pc) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SOLICITUD_INSTRUCCION);
 

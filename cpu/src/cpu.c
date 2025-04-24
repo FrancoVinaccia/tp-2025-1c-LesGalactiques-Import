@@ -31,7 +31,17 @@ pthread_mutex_t mutex_interrupcion;
 
 t_instruccion* inst_actual = NULL;
 
+char* nombre_cpu;
+
 int main(int argc, char* argv[]) {
+
+    if(argc != 2) {
+        printf("Uso: %s [nombre_cpu] \n", argv[0]);
+        return -1;
+    }
+
+    nombre_cpu = argv[1];
+    
     inicializar_config("cpu");
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
@@ -80,7 +90,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de dispatch");
         return;
     }
-    enviar_handshake(socket_dispatch_kernel, HANDSHAKE_DISPATCH);
+    enviar_handshake_cpu(socket_dispatch_kernel, HANDSHAKE_DISPATCH);
 
     // Conexion de interrupt a kernel
     socket_interrupt_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
@@ -88,7 +98,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de interrupt");
         return;
     }
-    enviar_handshake(socket_interrupt_kernel, HANDSHAKE_INTERRUPT);
+    enviar_handshake_cpu(socket_interrupt_kernel, HANDSHAKE_INTERRUPT);
 
     // Conexion de memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
@@ -142,7 +152,6 @@ void manejar_comu_dispatch() {
                 t_pcb_cpu* pcb = recibir_proceso(socket_dispatch_kernel);
 
                 ejecutar_ciclo_instruccion(pcb);
-
                 break;
 
             default:

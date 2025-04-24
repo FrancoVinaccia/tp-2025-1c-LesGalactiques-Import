@@ -193,6 +193,7 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
     enviar_proceso_cpu(cpu_libre->socket_cpu_dispatch, pcb);
 
     entra_a_nuevo_estado(pcb, EXEC);
+    log_warning(LOGGER_KERNEL, "El proceso %d se ejecuta en la cpu %s", pcb->pid, cpu_libre->nombre);
 }
 
 void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
@@ -201,6 +202,7 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
         if (strcmp(cpu_act->nombre, cpu_libre->nombre) == 0) {
             cpu_act->esta_ocpuada = true;
             cpu_act->pid_ejecutado = pid;
+            log_info(LOGGER_KERNEL, "Se marco como ocupada a la cpu %s", cpu_act->nombre);
             return;
         }
     }
@@ -212,6 +214,7 @@ void marcar_cpu_libre(int socket_cliente) {
         t_cpus* cpu = list_get(lista_cpus, i);
         if(cpu->socket_cpu_dispatch == socket_cliente) {
             cpu->esta_ocpuada = false;
+            log_info(LOGGER_KERNEL, "Se marco como libre a la cpu %s", cpu->nombre);
             break;
         }
     }
@@ -296,6 +299,8 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
     double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
     metrica->metrica_tiempo->tiempo_total += dif;
+
+    log_info(LOGGER_KERNEL, "Sale del estado nro %d y estuvo en ese %f segundos", estado, dif);
 }
 
 double obtener_tiempo_actual() {

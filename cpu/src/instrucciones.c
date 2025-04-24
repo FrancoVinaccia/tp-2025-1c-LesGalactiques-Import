@@ -5,6 +5,7 @@ bool hay_interrupcion = false;
 
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
+    log_info(LOGGER_CPU, "Se va a ejecutar el ciclo de instruccion para el pid %d", pcb->pid);
     while(1) {
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
@@ -80,6 +81,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             pthread_mutex_unlock(&mutex_syscall);
 
             logear_y_sumar_pc(pcb, inst);
+            io(pcb, inst);
             break;
 
         case INIT_PROC:
@@ -88,6 +90,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             pthread_mutex_unlock(&mutex_syscall);
 
             logear_y_sumar_pc(pcb, inst);
+            init_proc(pcb, inst);
             break;
 
         case DUMP_MEMORY:
@@ -96,6 +99,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             pthread_mutex_unlock(&mutex_syscall);
 
             logear_y_sumar_pc(pcb, inst);
+            dump_memory(pcb, inst);
             break;
 
         case INST_EXIT:
@@ -104,6 +108,7 @@ void execute(int socket, t_instruccion* inst, t_pcb_cpu* pcb) {
             pthread_mutex_unlock(&mutex_syscall);
 
             logear_y_sumar_pc(pcb, inst);
+            exit_proc(pcb, inst);
             break;
 
         default:
