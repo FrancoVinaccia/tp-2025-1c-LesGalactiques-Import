@@ -152,6 +152,8 @@ void enviar_syscall_init_kernel(int socket, t_pcb_cpu* pcb, t_instruccion* inst)
         log_error(LOGGER_CPU, "Error al enviar la syscall init a kernel");
     }
     eliminar_paquete(paquete);
+
+    log_info(LOGGER_CPU, "SE ENVIO LA INIT A %d", socket);
 }
 
 void enviar_syscall_dump_kernel(int socket, t_pcb_cpu* pcb) {
@@ -170,6 +172,7 @@ void enviar_syscall_dump_kernel(int socket, t_pcb_cpu* pcb) {
         log_error(LOGGER_CPU, "Error al enviar la syscall dump a kernel");
     }
     eliminar_paquete(paquete);
+    log_info(LOGGER_CPU, "SE ENVIO LA SYSCALL DUMP A %d", socket);
 }
 
 void enviar_syscall_exit_kernel(int socket, t_pcb_cpu* pcb) {

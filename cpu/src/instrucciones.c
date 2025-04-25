@@ -6,6 +6,13 @@ bool hay_interrupcion = false;
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     log_info(LOGGER_CPU, "Se va a ejecutar el ciclo de instruccion para el pid %d", pcb->pid);
+    pthread_mutex_lock(&mutex_syscall);
+    hay_syscall = false;
+    pthread_mutex_unlock(&mutex_syscall);
+
+    pthread_mutex_lock(&mutex_interrupcion);
+    hay_interrupcion = false;
+    pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {

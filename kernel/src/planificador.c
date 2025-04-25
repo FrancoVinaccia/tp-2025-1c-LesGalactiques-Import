@@ -29,7 +29,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     pcb->metricas = lista_metricas;
     pcb->tamanio = tamanio;
 
-    pcb->path = malloc(strlen(path));
+    pcb->path = strdup(path);
     pcb->path = path;
 
     pthread_mutex_lock(&mutex_lista_proceso);
@@ -56,21 +56,62 @@ uint32_t asignar_pid() {
     return pid;
 }
 
+// t_list* iniciar_metricas_proceso() {
+//     t_list* lista = list_create();
+
+//     for(int i=0; i <= 5; i++) {
+//         t_metrica* metrica = malloc(sizeof(t_metrica));
+
+//         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
+//         metrica_estado->estado = i;
+//         metrica_estado->cant_entradas = 0;
+
+//         t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
+//         metrica_tiempo->estado = i;
+//         metrica_tiempo->tiempo_total = 0.0;
+//         metrica_tiempo->tiempo_inicial = 0.0;
+//         metrica_tiempo->tiempo_total = 0.0;
+
+//         metrica->metrica_estado = metrica_estado;
+//         metrica->metrica_tiempo = metrica_tiempo;
+
+//         list_add(lista, metrica);
+//     }
+
+//     return lista;
+// }
+
 t_list* iniciar_metricas_proceso() {
     t_list* lista = list_create();
+    if (!lista) return NULL;
 
-    for(int i=0; i <= 6; i++) {
+    // Iteramos para cada estado del enum
+    for(int i = NEW; i <= SUSP_BLOCKED; i++) {
         t_metrica* metrica = malloc(sizeof(t_metrica));
+        if (!metrica) {
+            list_destroy_and_destroy_elements(lista, free_metrica);
+            return NULL;
+        }
 
         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
+        t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
+        
+        if (!metrica_estado || !metrica_tiempo) {
+            free(metrica_estado);
+            free(metrica_tiempo);
+            free(metrica);
+            list_destroy_and_destroy_elements(lista, free_metrica);
+            return NULL;
+        }
+
+        // Inicialización correcta de valores
         metrica_estado->estado = i;
         metrica_estado->cant_entradas = 0;
 
-        t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
         metrica_tiempo->estado = i;
         metrica_tiempo->tiempo_total = 0.0;
         metrica_tiempo->tiempo_inicial = 0.0;
-        metrica_tiempo->tiempo_total = 0.0;
+        metrica_tiempo->tiempo_final = 0.0;
 
         metrica->metrica_estado = metrica_estado;
         metrica->metrica_tiempo = metrica_tiempo;
@@ -159,7 +200,6 @@ void intentar_mover_a_execute() {
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
-    log_info(LOGGER_KERNEL, "EXEC = %d, READY = %d, BLOCKED = %d, SUS = %d", list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked), list_size(cola_sus_blocked));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
 }
 
@@ -236,9 +276,14 @@ void intentar_inicializar_proceso_new() {
     pthread_mutex_lock(&mutex_cola_new);
 
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
-        
-        log_info(LOGGER_KERNEL, "NEW=%d, SUS=%d", list_size(cola_new), list_size(cola_sus_blocked));
+
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
+        if(pcb_actual == NULL) {
+            log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
+            pthread_mutex_unlock(&mutex_cola_new);
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
+            return;
+        }
 
         pthread_mutex_unlock(&mutex_cola_new);
         pthread_mutex_unlock(&mutex_cola_sus_ready);
@@ -247,27 +292,32 @@ void intentar_inicializar_proceso_new() {
             log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
         }
 
+        if(esperando_fin_io) {
+            esperando_fin_io = false;
+            sem_post(&sem_io);
+        } else {
+            intentar_mover_a_execute();
+        }
+
     } else {
         pthread_mutex_unlock(&mutex_cola_new);
         pthread_mutex_unlock(&mutex_cola_sus_ready);
+        intentar_mover_a_execute();
     }
 
-    intentar_mover_a_execute();
 }
 
 t_pcb_kernel* obtener_proceso_new() {
-    if(strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
-
-        if(!list_is_empty(cola_sus_ready)) {
+    if (strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
+        if(list_size(cola_sus_ready) > 0) {
             return list_remove(cola_sus_ready, 0);
-        } else {
+        } else if (list_size(cola_new) > 0) {
             return list_remove(cola_new, 0);
         }
-    } else {
-        // TODO: Algoritmo PMCP
     }
     return NULL;
 }
+
 
 // ALGORITMOS CORTO PLAZO
 t_pcb_kernel* obtener_proceso_fifo() {

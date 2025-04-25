@@ -72,7 +72,8 @@ typedef enum {
     IO,
     INIT_PROC,
     DUMP_MEMORY,
-    INST_EXIT
+    INST_EXIT,
+    ERROR_INSTRUCCION
 } instrucciones;
 
 typedef struct {
@@ -89,11 +90,9 @@ typedef enum {
     NEW,
     READY,
     EXEC,
-    EXIT,
     BLOCKED,
     SUSP_READY,
-    SUSP_BLOCKED,
-    ERROR_INSTRUCCION
+    SUSP_BLOCKED
 } t_estado;
 
 // Funciones Conexiones

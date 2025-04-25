@@ -125,6 +125,8 @@ void crear_hilo_para_respuesta(int);
 void* procesar_mensajes_respuestas(void*);
 void manejar_comu_memoria();
 void* procesar_conexion_kernel(void*);
-
+void* procesar_conexion_dispatch(void*);
+void* procesar_conexion_interrupt(void*);
+void* procesar_conexion_io(void*);
 
 #endif /* KERNEL_H_ */
