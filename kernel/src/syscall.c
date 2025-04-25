@@ -2,18 +2,21 @@
 
 void init_proc(char* path, int tamanio) {
     t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
-    
+
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
     if(list_is_empty(cola_sus_ready) && list_size(cola_new) == 1) {
+        pthread_mutex_unlock(&mutex_cola_new);
         if(inicializar_proceso(nuevo_pcb) == 0) {
             log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
         }
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
+    } else {
+        pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
+        return;
     }
-
-    pthread_mutex_unlock(&mutex_cola_new);
-    pthread_mutex_unlock(&mutex_cola_sus_ready);
 }
 
 void exit_proc(uint32_t pid) {
@@ -152,8 +155,16 @@ void mover_a_suspend_blocked(uint32_t pid){
             sale_del_estado(pcb, BLOCKED);
 
             list_add(cola_sus_blocked, pcb);
-
+            
             entra_a_nuevo_estado(pcb, SUSP_BLOCKED);
+
+            log_warning(LOGGER_KERNEL, "El proceso %d entro a SUSP_BLOCKED", pid);
+                
+            enviar_sus_blocked(socket_memoria, pid);
+
+            sem_wait(&sem_sus_blocked);
+
+            intentar_inicializar_proceso_new();
         }
     }
 }
@@ -188,6 +199,10 @@ void manejar_fin_io(uint32_t pid) {
         
             return;
         }
+    }
+
+    if(esperando_fin_io) {
+        sem_post(&sem_io);
     }
 }
 

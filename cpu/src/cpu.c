@@ -150,8 +150,10 @@ void manejar_comu_dispatch() {
 
             case PROCESO:
                 t_pcb_cpu* pcb = recibir_proceso(socket_dispatch_kernel);
-
+                log_info(LOGGER_CPU, "Proceso recibido: %d", pcb->pid);
+                log_info(LOGGER_CPU, "Iniciando ciclo de instruccion");
                 ejecutar_ciclo_instruccion(pcb);
+                log_info(LOGGER_CPU, "Se termino el ciclo ");             
                 break;
 
             default:

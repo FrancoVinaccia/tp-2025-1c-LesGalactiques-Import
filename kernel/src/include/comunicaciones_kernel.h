@@ -17,5 +17,6 @@ void enviar_proceso_creado(uint32_t, int ,char*);
 void enviar_proceso_cpu(int, t_pcb_kernel*);
 void enviar_proceso_finalizado(int, uint32_t);
 void enviar_dump_memory(int, t_pcb_kernel*);
+void enviar_sus_blocked(int socket, uint32_t pid);
 
 #endif //COMUNICACIONES_H_

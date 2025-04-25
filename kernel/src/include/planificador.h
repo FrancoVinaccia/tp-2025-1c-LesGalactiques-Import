@@ -30,6 +30,7 @@ t_list* iniciar_metricas_proceso();
 int inicializar_proceso(t_pcb_kernel*);
 t_pcb_kernel* crear_proceso(char*, int);
 void intentar_mover_a_execute();
+bool verificar_colas();
 t_cpus* obtener_cpu_libre();
 t_pcb_kernel* obtener_proceso_por_algoritmo();
 void ejecutar_proceso(t_cpus*, t_pcb_kernel*);

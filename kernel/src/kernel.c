@@ -31,12 +31,14 @@ t_list* lista_cpus;
 t_list* lista_procesos;
 t_list* lista_ios;
 
+sem_t sem_io;
 sem_t sem_cpu;
 sem_t sem_respuesta_io;
 sem_t sem_handshake_cpu;
 sem_t sem_espacio_memoria;
 sem_t sem_exit_proc;
 sem_t sem_dump_memory;
+sem_t sem_sus_blocked;
 
 pthread_mutex_t mutex_mensaje;
 
@@ -44,6 +46,8 @@ t_cpus* cpu_actual;
 int rta_proceso_memoria;
 int rta_proceso_fin;
 int rta_dump_memory;
+int rta_sus_blocked;
+bool esperando_fin_io = false;
 
 int main(int argc, char* argv[]){
 
@@ -144,12 +148,14 @@ void iniciar_conexiones() {
 }
 
 void iniciar_kernel() {
+    sem_init(&sem_io, 0, 0);
     sem_init(&sem_cpu, 0, 0);
     sem_init(&sem_respuesta_io, 0, 0);
     sem_init(&sem_handshake_cpu, 0, 0);
     sem_init(&sem_espacio_memoria, 0, 0);
     sem_init(&sem_exit_proc, 0, 0);
     sem_init(&sem_dump_memory, 0, 0);
+    sem_wait(&sem_sus_blocked, 0, 0);
 
     lista_cpus = list_create();
     lista_procesos = list_create();
@@ -364,8 +370,8 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case HANDSHAKE_INTERRUPT:
                 sem_wait(&sem_handshake_cpu);
+                t_cpus* cpu_i = cpu_actual;                
                 
-                t_cpus* cpu_i = cpu_actual;
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
@@ -446,7 +452,9 @@ void* procesar_conexion_kernel(void* void_args) {
                 break;
 
             default:
-                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", server_name, cod);
+                if(strcmp(server_name, "KERNEL_INTERRUPT") != 0) {
+                    log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", server_name, cod);
+                }
                 break;
         }
     }

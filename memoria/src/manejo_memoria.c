@@ -50,3 +50,4 @@ void inicializar_memoria_usuario() {
     memset(memoria_usuario, 0, TAM_MEMORIA);
     log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d", TAM_MEMORIA);
 }
+

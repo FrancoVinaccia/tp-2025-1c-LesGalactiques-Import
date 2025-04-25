@@ -206,3 +206,17 @@ void enviar_dump_memory(int socket, t_pcb_kernel* pcb) {
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_sus_blocked(int socket, uint32_t pid) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(PROCESO_SUS_BLOCKED);
+
+    paquete->buffer->size = sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &pid, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar el proceso a cpu");
+    }
+    eliminar_paquete(paquete);
+}

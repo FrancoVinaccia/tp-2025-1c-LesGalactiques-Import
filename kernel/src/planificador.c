@@ -137,10 +137,12 @@ void intentar_mover_a_execute() {
         return;
     }
 
-    if(list_size(cola_exec) == 0 && list_size(cola_ready) == 0) { // && procesos_bloqueados_io() != 0
+    
+    if(verificar_colas()) {
         log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
         log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
-        //sem_wait(&sem_io);
+        esperando_fin_io = true;
+        sem_wait(&sem_io);
     }
 
     t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
@@ -152,6 +154,13 @@ void intentar_mover_a_execute() {
     }
 
     ejecutar_proceso(cpu_libre, pcb);
+}
+
+// si cola_blocked = 0 => lista de bloqueados por ios = 0
+// lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
+bool verificar_colas() {
+    log_info(LOGGER_KERNEL, "EXEC = %d, READY = %d, BLOCKED = %d, SUS = %d", list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked , list_size(cola_sus_blocked)));
+    return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
 }
 
 t_cpus* obtener_cpu_libre() {
@@ -299,8 +308,6 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
     double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
     metrica->metrica_tiempo->tiempo_total += dif;
-
-    log_info(LOGGER_KERNEL, "Sale del estado nro %d y estuvo en ese %f segundos", estado, dif);
 }
 
 double obtener_tiempo_actual() {

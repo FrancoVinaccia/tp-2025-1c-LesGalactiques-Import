@@ -19,6 +19,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
         pthread_mutex_lock(&mutex_syscall);
         if(hay_syscall) {
             pthread_mutex_unlock(&mutex_syscall);
+            log_warning(LOGGER_CPU, "Ocurrio una syscall");
             liberar_instruccion(inst);
             free(pcb);
             return;
@@ -29,6 +30,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
         pthread_mutex_lock(&mutex_interrupcion);
         if(check_interrupt(pcb, inst)) {
             pthread_mutex_unlock(&mutex_interrupcion);
+            log_warning(LOGGER_CPU, "Ocurrio una interrupcion");
             free(pcb);
             return;
         }
