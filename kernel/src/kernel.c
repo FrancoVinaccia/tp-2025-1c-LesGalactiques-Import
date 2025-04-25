@@ -36,7 +36,7 @@ sem_t sem_cpu;
 sem_t sem_respuesta_io;
 sem_t sem_handshake_cpu;
 sem_t sem_espacio_memoria;
-sem_t sem_exit_proc;
+sem_t sem_liberar_espacio;
 sem_t sem_dump_memory;
 sem_t sem_sus_blocked;
 
@@ -44,9 +44,8 @@ pthread_mutex_t mutex_mensaje;
 
 t_cpus* cpu_actual;
 int rta_proceso_memoria;
-int rta_proceso_fin;
+int rta_liberar_espacio;
 int rta_dump_memory;
-int rta_sus_blocked;
 bool esperando_fin_io = false;
 
 int main(int argc, char* argv[]){
@@ -153,9 +152,8 @@ void iniciar_kernel() {
     sem_init(&sem_respuesta_io, 0, 0);
     sem_init(&sem_handshake_cpu, 0, 0);
     sem_init(&sem_espacio_memoria, 0, 0);
-    sem_init(&sem_exit_proc, 0, 0);
+    sem_init(&sem_liberar_espacio, 0, 0);
     sem_init(&sem_dump_memory, 0, 0);
-    sem_wait(&sem_sus_blocked, 0, 0);
 
     lista_cpus = list_create();
     lista_procesos = list_create();
@@ -223,7 +221,7 @@ int server_escuchar(char *server_name, int server_socket) {
         }
 
         if(server_socket == socket_server_dispatch) {
-            socket_dispatch = cliente_socket; 
+            socket_dispatch = cliente_socket;
         } else if(server_socket == socket_server_interrupt) {
             socket_interrupt = cliente_socket;
         } else if(server_socket == socket_server_io) {
@@ -287,10 +285,10 @@ void manejar_comu_memoria() {
                 int rta_liberar = recibir_entero(socket_memoria);
 
                 pthread_mutex_lock(&mutex_mensaje);
-                rta_proceso_fin = rta_liberar;
+                rta_liberar_espacio = rta_liberar;
                 pthread_mutex_unlock(&mutex_mensaje);
 
-                sem_post(&sem_exit_proc);
+                sem_post(&sem_liberar_espacio);
 
                 break;
 
@@ -318,7 +316,7 @@ void* procesar_conexion_kernel(void* void_args) {
     char* server_name = strdup(args->server_name);
     free(args->server_name);
     free(args);
-    crear_hilo_para_respuesta(socket_cliente);
+    //crear_hilo_para_respuesta(socket_cliente);
 
     op_code cod;
     while(1) {
@@ -394,6 +392,8 @@ void* procesar_conexion_kernel(void* void_args) {
             // TODO: MARCAR CPU COMO LIBRE
             case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
+                eliminar_pcb_lista(cola_exec, init->pid);
+
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
 
@@ -412,6 +412,8 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                eliminar_pcb_lista(cola_exec, io->pid);
+
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
                 pcb_io->pc = io->pc;
 
@@ -428,6 +430,8 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case SYSCALL_MEMORY_DUMP:
                 t_memory_dump* memory_dump = recibir_memory_dump(socket_cliente);
+                eliminar_pcb_lista(cola_exec, memory_dump->pid);
+
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
 
@@ -443,6 +447,7 @@ void* procesar_conexion_kernel(void* void_args) {
 
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
+                eliminar_pcb_lista(cola_exec, pid_exit);
 
                 log_info(LOGGER_KERNEL, "Se ejecuta la syscall exit_proc");
 

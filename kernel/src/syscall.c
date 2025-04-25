@@ -41,15 +41,15 @@ void exit_proc(uint32_t pid) {
 
     enviar_proceso_finalizado(socket_memoria, pid);
 
-    sem_wait(&sem_exit_proc);
+    sem_wait(&sem_liberar_espacio);
 
     pthread_mutex_lock(&mutex_mensaje); 
-    if(rta_proceso_fin == 1) {
+    if(rta_liberar_espacio == 1) {
         log_info(LOGGER_KERNEL, "Proceso %d finalizado correctamente", pid);
     } else {
         log_error(LOGGER_KERNEL, "Error al finalizar el proceso %d", pid);
     }
-    rta_proceso_fin = 0;
+    rta_liberar_espacio = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
     intentar_inicializar_proceso_new();
@@ -162,7 +162,15 @@ void mover_a_suspend_blocked(uint32_t pid){
                 
             enviar_sus_blocked(socket_memoria, pid);
 
-            sem_wait(&sem_sus_blocked);
+            sem_wait(&sem_liberar_espacio);
+            pthread_mutex_lock(&mutex_mensaje);
+            if(rta_liberar_espacio == 0){
+                log_error(LOGGER_KERNEL, "Error al liberar el espacio");
+                pthread_mutex_unlock(&mutex_mensaje);
+                return;
+            }
+            rta_liberar_espacio = 0;
+            pthread_mutex_unlock(&mutex_mensaje);
 
             intentar_inicializar_proceso_new();
         }

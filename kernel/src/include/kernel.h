@@ -33,9 +33,8 @@ extern sem_t sem_cpu;
 extern sem_t sem_respuesta_io;
 extern sem_t sem_handshake_cpu;
 extern sem_t sem_espacio_memoria;
-extern sem_t sem_exit_proc;
+extern sem_t sem_liberar_espacio;
 extern sem_t sem_dump_memory;
-extern sem_t sem_sus_blocked;
 
 extern pthread_mutex_t mutex_mensaje;
 extern pthread_mutex_t mutex_cpu_actual;
@@ -66,10 +65,9 @@ typedef struct {
 
 extern t_cpus* cpu_actual;
 extern int rta_proceso_memoria;
-extern int rta_proceso_fin;
+extern int rta_liberar_espacio;
 extern int rta_dump_memory;
 extern bool esperando_fin_io;
-extern int rta_sus_blocked;
 
 typedef struct {
     t_estado estado;

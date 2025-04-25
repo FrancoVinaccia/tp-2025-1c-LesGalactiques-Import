@@ -159,7 +159,7 @@ void intentar_mover_a_execute() {
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
-    log_info(LOGGER_KERNEL, "EXEC = %d, READY = %d, BLOCKED = %d, SUS = %d", list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked , list_size(cola_sus_blocked)));
+    log_info(LOGGER_KERNEL, "EXEC = %d, READY = %d, BLOCKED = %d, SUS = %d", list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked), list_size(cola_sus_blocked));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
 }
 
@@ -237,6 +237,7 @@ void intentar_inicializar_proceso_new() {
 
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
         
+        log_info(LOGGER_KERNEL, "NEW=%d, SUS=%d", list_size(cola_new), list_size(cola_sus_blocked));
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
 
         pthread_mutex_unlock(&mutex_cola_new);
@@ -256,15 +257,12 @@ void intentar_inicializar_proceso_new() {
 
 t_pcb_kernel* obtener_proceso_new() {
     if(strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
-        t_pcb_kernel* pcb;
 
         if(!list_is_empty(cola_sus_ready)) {
-            pcb = list_remove(cola_sus_ready, 0);
+            return list_remove(cola_sus_ready, 0);
         } else {
-            pcb = list_remove(cola_new, 0);
+            return list_remove(cola_new, 0);
         }
-
-        return pcb;
     } else {
         // TODO: Algoritmo PMCP
     }

@@ -165,12 +165,23 @@ void* procesar_conexion_memoria(void* void_args) {
                 break;
 
             case FIN_PROCESO:
-                t_proceso_memoria* proceso_a_eliminar = recibir_proceso(socket_cliente);
+                uint32_t pid_fin = recibir_pid(socket_cliente);
 
-                int rta = liberar_espacio_memoria(proceso_a_eliminar);
+                int rta_fin = liberar_espacio_memoria(obtener_proceso_memoria(pid_fin));
 
-                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta);
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
 
+                break;
+
+            case PROCESO_SUS_BLOCKED:
+                uint32_t pid_sus = recibir_pid(socket_cliente);
+
+                // int rta_sus = liberar_espacio_memoria(obtener_proceso_memoria(pid_sus));
+
+                t_proceso_memoria* pcb_sus = obtener_proceso_memoria(pid_sus);
+                tamanio_disponible += pcb_sus->tamanio;
+
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, 1);
                 break;
                 
                 
