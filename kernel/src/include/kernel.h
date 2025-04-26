@@ -63,6 +63,11 @@ typedef struct {
     char* nombre_io;
 } t_temporizador;
 
+typedef struct {
+    uint32_t pid;
+    char* nombre_io;
+} t_proceso_levantado;
+
 extern t_cpus* cpu_actual;
 extern int rta_proceso_memoria;
 extern int rta_liberar_espacio;

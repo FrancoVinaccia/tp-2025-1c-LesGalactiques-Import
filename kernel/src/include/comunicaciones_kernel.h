@@ -10,6 +10,9 @@ t_syscall_io* recibir_syscall_io(int);
 t_syscall_io* deserializar_syscall_io(t_buffer*);
 t_memory_dump* recibir_memory_dump(int);
 t_memory_dump* deserializar_memory_dump(t_buffer*);
+t_proceso_levantado* recibir_proceso_levantado(int socket);
+t_proceso_levantado* deserializar_proceso_levantado(t_buffer* buffer);
+
 
 // ENVIO DE PAQUETES
 void enviar_peticion_io(int , op_code , uint32_t ,int);

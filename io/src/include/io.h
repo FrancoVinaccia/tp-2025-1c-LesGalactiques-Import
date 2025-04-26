@@ -12,6 +12,7 @@ extern char* LOG_LEVEL;
 
 extern int socket_kernel;
 
+extern char* nombre_io;
 extern bool esta_ocupado;
 
 typedef struct {

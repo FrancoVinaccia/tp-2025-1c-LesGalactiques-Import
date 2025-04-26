@@ -109,7 +109,7 @@ void empezar_contador_suspension(uint32_t pid, char* io) {
     pthread_t hilo_temporizador;
     t_temporizador* temp = malloc(sizeof(t_temporizador));
     temp->pid = pid;
-    temp->nombre_io = malloc(strlen(io));
+    temp->nombre_io = malloc(strlen(io) + 1);
     temp->nombre_io = io;
 
     if(pthread_create(&hilo_temporizador, NULL, ejecutar_temporizador, (void*)temp) != 0) {
@@ -177,7 +177,7 @@ void mover_a_suspend_blocked(uint32_t pid){
     }
 }
 
-void manejar_fin_io(uint32_t pid) {
+void manejar_fin_io(uint32_t pid, t_io* io) {
     for(int i=0; i < list_size(cola_sus_blocked); i++){
 
         t_pcb_kernel* pcb = list_get(cola_sus_blocked, i);
@@ -190,8 +190,8 @@ void manejar_fin_io(uint32_t pid) {
 
             entra_a_nuevo_estado(pcb, SUSP_READY);
 
-            // moves a ready los bloqueados por esta io
-            
+            mover_ready_io(io);
+
             intentar_inicializar_proceso_new();
 
             return;
@@ -212,7 +212,7 @@ void manejar_fin_io(uint32_t pid) {
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
-            // moves a ready los bloqueados por esta io
+            mover_ready_io(io);
 
             if(esperando_fin_io) {
                 esperando_fin_io = false;
@@ -221,6 +221,23 @@ void manejar_fin_io(uint32_t pid) {
         
             return;
         }
+    }
+}
+
+// VER SI FINALIZA UNA IO NO SE TIENE QUE EJCUTAR AUTOMATICAMENTE EL BLOQUEADO
+void mover_ready_io(t_io* io) {
+    if(list_size(io->bloqueados) > 0) {
+        t_pcb_kernel* pcb_bloqueado = list_remove(io->bloqueados, 0);
+
+        sale_del_estado(pcb_bloqueado, BLOCKED);
+
+        list_add(cola_ready, pcb_bloqueado);
+    
+        entra_a_nuevo_estado(pcb_bloqueado, READY);
+
+        log_info(LOGGER_KERNEL, "El proceso %d deja de estar bloqueado por la IO %s", pcb_bloqueado->pid, io->nombre);
+    } else{
+        log_info(LOGGER_KERNEL, "No hay procesos bloqueados por la IO %s", io->nombre);
     }
 }
 

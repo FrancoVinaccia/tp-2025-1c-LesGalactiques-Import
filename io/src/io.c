@@ -11,6 +11,7 @@ char* LOG_LEVEL;
 
 int socket_kernel;
 
+char* nombre_io;
 bool esta_ocupado;
 
 int main(int argc, char* argv[]) {
@@ -22,7 +23,7 @@ int main(int argc, char* argv[]) {
     inicializar_config("io");
     log_info(LOGGER_IO, "INICIANDO IO \n");
 
-    char* nombre_io = argv[1];
+    nombre_io = argv[1];
     iniciar_conexiones(nombre_io);
 
     pthread_exit(NULL);

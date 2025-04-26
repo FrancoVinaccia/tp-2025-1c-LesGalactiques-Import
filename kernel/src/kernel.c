@@ -502,9 +502,11 @@ void* procesar_conexion_io(void* void_args) {
                 break;
 
             case FIN_IO:
-                uint32_t pid = recibir_pid(socket_cliente);
+                t_proceso_levantado* pcb_levantado = recibir_proceso_levantado(socket_cliente);
 
-                manejar_fin_io(pid);
+                t_io* io = obtener_io(pcb_levantado->nombre_io);
+
+                manejar_fin_io(pcb_levantado->pid, io);
 
                 intentar_mover_a_execute();
 

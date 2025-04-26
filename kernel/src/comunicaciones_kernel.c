@@ -104,6 +104,31 @@ t_memory_dump* deserializar_memory_dump(t_buffer* buffer) {
     return memory_dump;
 }
 
+t_proceso_levantado* recibir_proceso_levantado(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_proceso_levantado* pcb_levantado = deserializar_proceso_levantado(paquete->buffer);
+    eliminar_paquete(paquete);
+    return pcb_levantado;
+}
+
+t_proceso_levantado* deserializar_proceso_levantado(t_buffer* buffer) {
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+    t_proceso_levantado* pcb_levantado = malloc(sizeof(t_proceso_levantado));
+
+    memcpy(&pcb_levantado->pid, stream, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    int tam_nombre;
+    memcpy(&tam_nombre, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    pcb_levantado->nombre_io = malloc(tam_nombre);
+    memcpy(&pcb_levantado->nombre_io, stream + desplazamiento, tam_nombre);
+
+    return pcb_levantado;
+}
+
 // ENVIO DE PAQUETES
 void enviar_peticion_io(int socket, op_code codigo, uint32_t pid, int segundos) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
