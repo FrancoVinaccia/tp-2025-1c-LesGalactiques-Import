@@ -1,4 +1,4 @@
-IO teclado 60000
+IO teclado 30000
 NOOP
 GOTO 5
 NOOP

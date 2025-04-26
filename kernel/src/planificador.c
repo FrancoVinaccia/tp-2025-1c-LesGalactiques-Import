@@ -56,62 +56,21 @@ uint32_t asignar_pid() {
     return pid;
 }
 
-// t_list* iniciar_metricas_proceso() {
-//     t_list* lista = list_create();
-
-//     for(int i=0; i <= 5; i++) {
-//         t_metrica* metrica = malloc(sizeof(t_metrica));
-
-//         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
-//         metrica_estado->estado = i;
-//         metrica_estado->cant_entradas = 0;
-
-//         t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
-//         metrica_tiempo->estado = i;
-//         metrica_tiempo->tiempo_total = 0.0;
-//         metrica_tiempo->tiempo_inicial = 0.0;
-//         metrica_tiempo->tiempo_total = 0.0;
-
-//         metrica->metrica_estado = metrica_estado;
-//         metrica->metrica_tiempo = metrica_tiempo;
-
-//         list_add(lista, metrica);
-//     }
-
-//     return lista;
-// }
-
 t_list* iniciar_metricas_proceso() {
     t_list* lista = list_create();
-    if (!lista) return NULL;
 
-    // Iteramos para cada estado del enum
-    for(int i = NEW; i <= SUSP_BLOCKED; i++) {
+    for(int i=0; i < 6; i++) {
         t_metrica* metrica = malloc(sizeof(t_metrica));
-        if (!metrica) {
-            list_destroy_and_destroy_elements(lista, free_metrica);
-            return NULL;
-        }
 
         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
-        t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
-        
-        if (!metrica_estado || !metrica_tiempo) {
-            free(metrica_estado);
-            free(metrica_tiempo);
-            free(metrica);
-            list_destroy_and_destroy_elements(lista, free_metrica);
-            return NULL;
-        }
-
-        // Inicialización correcta de valores
         metrica_estado->estado = i;
         metrica_estado->cant_entradas = 0;
 
+        t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
         metrica_tiempo->estado = i;
-        metrica_tiempo->tiempo_total = 0.0;
         metrica_tiempo->tiempo_inicial = 0.0;
         metrica_tiempo->tiempo_final = 0.0;
+        metrica_tiempo->tiempo_total = 0.0;
 
         metrica->metrica_estado = metrica_estado;
         metrica->metrica_tiempo = metrica_tiempo;
@@ -314,6 +273,8 @@ t_pcb_kernel* obtener_proceso_new() {
         } else if (list_size(cola_new) > 0) {
             return list_remove(cola_new, 0);
         }
+    } else if(strcmp(ALGORITMO_COLA_NEW, "PMCP") == 0) {
+        // LOGICA DE PCMP
     }
     return NULL;
 }

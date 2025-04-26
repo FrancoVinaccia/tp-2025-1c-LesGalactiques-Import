@@ -189,6 +189,11 @@ void manejar_fin_io(uint32_t pid) {
             list_add(cola_sus_ready, pcb);
 
             entra_a_nuevo_estado(pcb, SUSP_READY);
+
+            // moves a ready los bloqueados por esta io
+            
+            intentar_inicializar_proceso_new();
+
             return;
         }
     }
@@ -204,13 +209,18 @@ void manejar_fin_io(uint32_t pid) {
             list_add(cola_ready, pcb);
     
             entra_a_nuevo_estado(pcb, READY);
+
+            log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
+
+            // moves a ready los bloqueados por esta io
+
+            if(esperando_fin_io) {
+                esperando_fin_io = false;
+                sem_post(&sem_io);
+            }
         
             return;
         }
-    }
-
-    if(esperando_fin_io) {
-        sem_post(&sem_io);
     }
 }
 

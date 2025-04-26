@@ -166,8 +166,10 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case FIN_PROCESO:
                 uint32_t pid_fin = recibir_pid(socket_cliente);
-
-                int rta_fin = liberar_espacio_memoria(obtener_proceso_memoria(pid_fin));
+                
+                t_proceso_memoria* pcb_eliminar = obtener_proceso_memoria(pid_fin);
+                
+                int rta_fin = liberar_espacio_memoria(pcb_eliminar);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
 
@@ -182,6 +184,15 @@ void* procesar_conexion_memoria(void* void_args) {
                 tamanio_disponible += pcb_sus->tamanio;
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, 1);
+                break;
+
+            case MEMORY_DUMP:
+                uint32_t pid_dump = recibir_pid(socket_cliente);
+
+                // TODO
+
+                log_info(LOGGER_MEMORIA, "Se va a hacer el dump del pid = %d", pid_dump); 
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, 1);
                 break;
                 
                 

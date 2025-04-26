@@ -21,14 +21,16 @@ t_list* asignar_instrucciones(t_proceso_memoria* proceso) {
         inst->param1 = calloc(1,100);
         inst->param2 = calloc(1,100);
 
-        int elementos = sscanf(line, "%s %s %s", inst->nombre, inst->param1, inst->param2);
+        //int elementos = sscanf(line, "%s %s %s", inst->nombre, inst->param1, inst->param2);
 
-        if(elementos == 2) {
-            inst->param2 = "";
-        } else if(elementos == 1) {
-            inst->param1 = "";
-            inst->param2 = "";
-        }
+        sscanf(line, "%99s %99s %99s", inst->nombre, inst->param1, inst->param2); //MAGIA CHINA 
+
+        // if(elementos == 2) {
+        //     inst->param2 = "";
+        // } else if(elementos == 1) {
+        //     inst->param1 = "";
+        //     inst->param2 = "";
+        // }
 
         list_add(lista_instrucciones, inst);
     }

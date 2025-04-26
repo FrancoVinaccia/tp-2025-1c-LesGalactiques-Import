@@ -166,7 +166,7 @@ void enviar_proceso_cpu(int socket, t_pcb_kernel* pcb) {
 }
 
 void enviar_proceso_finalizado(int socket, uint32_t pid) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(EXIT_PROC);
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(FIN_PROCESO);
 
     paquete->buffer->size = sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->size);
@@ -182,24 +182,10 @@ void enviar_proceso_finalizado(int socket, uint32_t pid) {
 void enviar_dump_memory(int socket, t_pcb_kernel* pcb) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(MEMORY_DUMP);
 
-    paquete->buffer->size = sizeof(uint32_t) + sizeof(int) * 14 + sizeof(double) * 7; 
+    paquete->buffer->size = sizeof(uint32_t); 
     paquete->buffer->stream = malloc(paquete->buffer->size);
-    int desplazamiento = 0;
 
-    memcpy(paquete->buffer->stream + desplazamiento, &pcb->pid, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
-
-    for(int i=0; i < 7; i++) {
-        t_metrica* met = list_get(pcb->metricas, i);
-        
-        memcpy(paquete->buffer->stream + desplazamiento, &met->metrica_estado->estado, sizeof(int));
-        desplazamiento += sizeof(int);
-        memcpy(paquete->buffer->stream + desplazamiento, &met->metrica_estado->cant_entradas, sizeof(int));
-        desplazamiento += sizeof(int);
-        memcpy(paquete->buffer->stream + desplazamiento, &met->metrica_tiempo->tiempo_final, sizeof(double));
-        desplazamiento += sizeof(double);
-    }
-
+    memcpy(paquete->buffer->stream, &pcb->pid, sizeof(uint32_t));
 
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_KERNEL, "Error al enviar el dump de memoria");

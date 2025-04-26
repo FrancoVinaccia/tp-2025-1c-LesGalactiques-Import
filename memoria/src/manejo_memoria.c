@@ -30,56 +30,39 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar){
     eliminar_proceso(pcb_a_eliminar);
     return 1;
 }
-/*
+
 void eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
-    for(int i=0; i < list_size(lista_procesos); i++) {
-        t_proceso_memoria* pcb = list_get(lista_procesos, i);
+    if(pcb_a_eliminar == NULL) {
+        log_error(LOGGER_MEMORIA, "Hubo problemas al obtener el proceso >:(");
+        return;
+    }
+
+    int se_elimino = 0;
+    for(int k = 0; k < list_size(lista_procesos); k++) {
+        t_proceso_memoria* pcb = list_get(lista_procesos, k);
         if(pcb->pid == pcb_a_eliminar->pid) {
-            free(pcb->path);
-            for(int k=0; k < list_size(pcb->instrucciones); k++) {
-                t_instruccion_memoria* inst = list_get(pcb->instrucciones, k);
+            for(int i = 0; i < list_size(pcb->instrucciones); i++) {
+                t_instruccion_memoria* inst = list_get(pcb->instrucciones, i);
                 free(inst->nombre);
                 free(inst->param1);
                 free(inst->param2);
                 free(inst);
             }
             list_destroy(pcb->instrucciones);
-            free(pcb);
-            return;
-        }
-    }
-}
-*/
-
-
-void eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
-    for(int i = 0; i < list_size(lista_procesos); i++) {
-        t_proceso_memoria* pcb = list_get(lista_procesos, i);
-        if(pcb->pid == pcb_a_eliminar->pid) {
             free(pcb->path);
-            for(int k = 0; k < list_size(pcb->instrucciones); k++) {
-                t_instruccion_memoria* inst = list_get(pcb->instrucciones, k);
-                free(inst->nombre);
-                free(inst->param1);
-                free(inst->param2);
-                free(inst);
-            }
-            list_destroy(pcb->instrucciones); // Asume que list_destroy no libera los elementos.
-            list_remove(lista_procesos, i);   // Eliminar el proceso de la lista.
-            free(pcb);
-            i--; // Ajustar el índice después de eliminar.
-            return;
+            
+            list_remove(lista_procesos, k);
+            se_elimino = 1;
+            break;
         }
     }
+
+    if(se_elimino == 0) {
+        log_error(LOGGER_MEMORIA, "Se esta tratando de liberar un proceso inexistente");
+    } else {
+        log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
+    }
 }
-
-
-
-
-
-
-
-
 
 // Manejo WRITE y READ de la Memoria de Usuario
 void inicializar_memoria_usuario() {
