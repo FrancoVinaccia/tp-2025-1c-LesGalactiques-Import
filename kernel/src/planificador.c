@@ -21,17 +21,15 @@ uint32_t pid_actual = 0;
 
 t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
+    if (!pcb) return NULL;
 
     pcb->pid = asignar_pid();
     pcb->pc = 0;
-    pcb->metricas = list_create();
-    t_list* lista_metricas = iniciar_metricas_proceso();
-    pcb->metricas = lista_metricas;
+    pcb->metricas = iniciar_metricas_proceso();
     pcb->tamanio = tamanio;
 
     pcb->path = strdup(path);
-    pcb->path = path;
-
+    
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
     pthread_mutex_unlock(&mutex_lista_proceso);
