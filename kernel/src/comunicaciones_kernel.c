@@ -124,7 +124,7 @@ t_proceso_levantado* deserializar_proceso_levantado(t_buffer* buffer) {
     desplazamiento += sizeof(int);
 
     pcb_levantado->nombre_io = malloc(tam_nombre);
-    memcpy(&pcb_levantado->nombre_io, stream + desplazamiento, tam_nombre);
+    memcpy(pcb_levantado->nombre_io, stream + desplazamiento, tam_nombre);
 
     return pcb_levantado;
 }

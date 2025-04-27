@@ -489,16 +489,15 @@ void* procesar_conexion_io(void* void_args) {
 
                 // TENER EN CUENTA TEMA DE QUE SE CREEN 2 IOS CON MISMO NOMBRE
                 t_io* io_nueva = malloc(sizeof(t_io));
-                io_nueva->nombre = malloc(strlen(nombre_io));
-                io_nueva->nombre = nombre_io;
+                io_nueva->nombre = strdup(nombre_io);
                 io_nueva->esta_ocpuada = false;
                 io_nueva->bloqueados = list_create();
                 io_nueva->socket = socket_cliente;
 
                 list_add(lista_ios, io_nueva);
                
-                log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-
+                log_info(LOGGER_KERNEL, "Handshake IO '%s' recibido", nombre_io);
+                free(nombre_io);
                 break;
 
             case FIN_IO:

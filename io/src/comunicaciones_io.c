@@ -18,6 +18,28 @@ void enviar_hanshake_io(int socket, op_code codigo, char* nombre_io) {
     eliminar_paquete(paquete);
 }
 
+void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+    int tam_nombre = strlen(nombre_io) + 1;
+
+    paquete->buffer->size = sizeof(uint32_t) + sizeof(int) + tam_nombre;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream, &pcb_io->pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_nombre, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, nombre_io, tam_nombre);
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_IO, "Error al enviar la respuesta de fin de IO a Kernel");
+    }
+    eliminar_paquete(paquete);
+}
+
 t_pcb_io* recibir_pcb_io(int socket) {
     t_paquete* paquete = recibir_paquete(socket);
     t_pcb_io* pcb_io = deserializar_pcb_io(paquete->buffer);
@@ -41,26 +63,4 @@ t_pcb_io* deserializar_pcb_io(t_buffer* buffer) {
     memcpy(&pcb_io->tiempo_usleep, stream + desplazamiento, sizeof(int));
 
     return pcb_io;    
-}
-
-void enviar_pcb_recien_levantado(int socket, op_code codigo, t_pcb_io* pcb_io) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
-    int tam_nombre = strlen(nombre_io) + 1;
-
-    paquete->buffer->size = sizeof(uint32_t) + sizeof(int) + tam_nombre;
-    paquete->buffer->stream = malloc(paquete->buffer->size);
-    int desplazamiento = 0;
-
-    memcpy(paquete->buffer->stream, &pcb_io->pid, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
-
-    memcpy(paquete->buffer->stream + desplazamiento, &tam_nombre, sizeof(int));
-    desplazamiento += sizeof(int);
-
-    memcpy(paquete->buffer->stream + desplazamiento, nombre_io, tam_nombre);
-
-    if (enviar_paquete(paquete, socket) == -1) {
-        log_error(LOGGER_IO, "Error al enviar la respuesta de fin de IO a Kernel");
-    }
-    eliminar_paquete(paquete);
 }

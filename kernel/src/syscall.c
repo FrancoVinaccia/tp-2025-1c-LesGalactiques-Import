@@ -109,8 +109,7 @@ void empezar_contador_suspension(uint32_t pid, char* io) {
     pthread_t hilo_temporizador;
     t_temporizador* temp = malloc(sizeof(t_temporizador));
     temp->pid = pid;
-    temp->nombre_io = malloc(strlen(io) + 1);
-    temp->nombre_io = io;
+    temp->nombre_io = strdup(io);
 
     if(pthread_create(&hilo_temporizador, NULL, ejecutar_temporizador, (void*)temp) != 0) {
         log_error(LOGGER_KERNEL, "Error al hacer el hilo temporizador");
