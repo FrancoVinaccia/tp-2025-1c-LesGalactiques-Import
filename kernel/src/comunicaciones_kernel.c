@@ -235,3 +235,14 @@ void enviar_sus_blocked(int socket, uint32_t pid) {
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_desconexion(int socket) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(KERNEL_TERMINADO);
+    paquete->buffer->size = 0;
+    paquete->buffer->stream = NULL;
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar la desconexion");
+    }
+    eliminar_paquete(paquete);
+}

@@ -5,6 +5,7 @@ bool hay_interrupcion = false;
 
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
+    if(cpu_terminada) return;
     log_info(LOGGER_CPU, "Se va a ejecutar el ciclo de instruccion para el pid %d", pcb->pid);
     pthread_mutex_lock(&mutex_syscall);
     hay_syscall = false;

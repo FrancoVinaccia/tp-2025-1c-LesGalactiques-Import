@@ -136,6 +136,7 @@ void* procesar_conexion_dispatch(void*);
 void* procesar_conexion_interrupt(void*);
 void* procesar_conexion_io(void*);
 
+void enviar_desconexiones();
 void limpiar_proceso(t_pcb_kernel*);
 void destruir_semaforos_y_mutexs();
 void limpiar_y_destruir_listas();

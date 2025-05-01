@@ -261,6 +261,7 @@ void manejar_comu_memoria() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_error(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -307,6 +308,8 @@ void manejar_comu_memoria() {
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
     }
 }
 
@@ -320,6 +323,7 @@ void* procesar_conexion_dispatch(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -411,6 +415,8 @@ void* procesar_conexion_dispatch(void* void_args) {
                 log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_DISPATCH: %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
     }
     return NULL;
 }
@@ -425,6 +431,7 @@ void* procesar_conexion_interrupt(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -457,6 +464,9 @@ void* procesar_conexion_interrupt(void* void_args) {
                 log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
+
     }
     return NULL;
 }
@@ -471,6 +481,7 @@ void* procesar_conexion_io(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -498,6 +509,8 @@ void* procesar_conexion_io(void* void_args) {
                 t_io* io = obtener_io(pcb_levantado->nombre_io);
 
                 manejar_fin_io(pcb_levantado->pid, io);
+                free(pcb_levantado->nombre_io);
+                free(pcb_levantado);
 
                 intentar_mover_a_execute();
 
@@ -507,6 +520,9 @@ void* procesar_conexion_io(void* void_args) {
                 log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_IO: %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
+
     }
     return NULL;
 }
@@ -539,6 +555,22 @@ void limpiar_proceso(t_pcb_kernel* pcb) {
     }
 
     free(pcb);
+}
+
+void enviar_desconexiones() {
+    enviar_desconexion(socket_memoria);
+
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpu = list_get(lista_cpus, i);
+        enviar_desconexion(cpu->socket_cpu_dispatch);
+    }
+
+    for(int i=0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        enviar_desconexion(io->socket);
+    }
+
+    log_info(LOGGER_KERNEL, "Se enviaron las desconexiones a los modulos");
 }
 
 void destruir_semaforos_y_mutexs() {
@@ -611,6 +643,8 @@ void limpiar_y_destruir_colas() {
 
 void terminar_kernel() {
     kernel_terminado = true;
+    enviar_desconexiones();
+    usleep(1000);
 
     close(socket_server_dispatch);
     close(socket_server_interrupt);

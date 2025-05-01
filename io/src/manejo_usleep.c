@@ -23,6 +23,8 @@ void* ejecutar_temporizador_io(void* args) {
     esta_ocupado = false;
 
     enviar_pcb_recien_levantado(socket_kernel, FIN_IO, pcb_io);
+
+    free(pcb_io);
     
     return NULL;
 }

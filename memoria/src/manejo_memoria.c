@@ -27,14 +27,19 @@ void asignar_espacio(int tamanio){
 
 int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar){
     tamanio_disponible += pcb_a_eliminar->tamanio;
-    eliminar_proceso(pcb_a_eliminar);
-    return 1;
+    int eliminacion = eliminar_proceso(pcb_a_eliminar);
+    if(eliminacion == 1) {
+        log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
+    } else {
+        log_error(LOGGER_MEMORIA, "Error al eliminar el proceso");
+    }
+    return eliminacion;
 }
 
-void eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
+int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
     if(pcb_a_eliminar == NULL) {
         log_error(LOGGER_MEMORIA, "Hubo problemas al obtener el proceso >:(");
-        return;
+        return 0;
     }
 
     int se_elimino = 0;
@@ -57,11 +62,7 @@ void eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
         }
     }
 
-    if(se_elimino == 0) {
-        log_error(LOGGER_MEMORIA, "Se esta tratando de liberar un proceso inexistente");
-    } else {
-        log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
-    }
+    return se_elimino;
 }
 
 // Manejo WRITE y READ de la Memoria de Usuario

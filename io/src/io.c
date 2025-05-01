@@ -14,6 +14,8 @@ int socket_kernel;
 char* nombre_io;
 bool esta_ocupado;
 
+bool io_terminada = false;
+
 int main(int argc, char* argv[]) {
     if(argc != 2) {
         printf("Parametros pasados incorrectamente \n");
@@ -86,10 +88,28 @@ void manejar_comu_kernel() {
                 
                 break;
 
+            case KERNEL_TERMINADO:
+                log_warning(LOGGER_IO, "\nSe ha recibido la señal de que el kernel ha terminado");
+                io_terminada = true;
+                break;
+
             default:
                 log_warning(LOGGER_IO, "Codigo de operacion desconocido (Kernel): %d", cod);
                 
                 break;
         }
+
+        if(io_terminada) break;
+
     }
+    terminar_io();
+}
+
+void terminar_io() {
+    close(socket_kernel);
+
+    config_destroy(CONFIG_IO);
+    log_warning(LOGGER_IO, "Se destruyo la IO %s", nombre_io);
+    log_destroy(LOGGER_IO);
+    exit(EXIT_SUCCESS);
 }

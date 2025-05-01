@@ -24,6 +24,8 @@ int socket_server;
 t_list* lista_procesos;
 uint32_t tamanio_disponible;
 
+bool memoria_terminada = false;
+
 int main(int argc, char* argv[]) {
 
     inicializar_config("memoria");
@@ -204,15 +206,51 @@ void* procesar_conexion_memoria(void* void_args) {
                 if(instruccion == NULL) {
                     log_warning(LOGGER_MEMORIA, "No se encontro la instruccion");
                 }
+                free(pedido);
 
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
+                break;
+
+            case KERNEL_TERMINADO:
+                log_warning(LOGGER_MEMORIA, "\nSe ha recibido la señal de que el kernel ha terminado");
+                memoria_terminada = true;
                 break;
                 
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
+
+        if(memoria_terminada) break;
+
     }
+    terminar_memoria();
     return NULL;
+}
+
+void destruir_semaforos_y_mutexs() {
+
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i=0; i < list_size(lista_procesos); i++) {
+        eliminar_proceso(list_get(lista_procesos, i));
+        i--;
+    }
+    list_destroy(lista_procesos);
+
+    log_info(LOGGER_MEMORIA, "Se destruyeron las listas");
+}
+
+void terminar_memoria() {
+    close(socket_server);
+
+    destruir_semaforos_y_mutexs();
+    limpiar_y_destruir_listas();
+    config_destroy(CONFIG_MEMORIA);
+
+    log_warning(LOGGER_MEMORIA, "Se destruyo la memoria");
+    log_destroy(LOGGER_MEMORIA);
+    exit(EXIT_SUCCESS);
 }

@@ -46,6 +46,8 @@ extern t_instruccion* inst_actual;
 
 extern char* nombre_cpu;
 
+extern bool cpu_terminada;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
 void iniciar_cpu();
@@ -55,5 +57,8 @@ void* manejar_comunicaciones_memoria();
 void manejar_comu_interrupt();
 void manejar_comu_dispatch();
 void manejar_comu_memoria();
+
+void destruir_semaforos_y_mutexs();
+void terminar_cpu();
 
 #endif //CPU_H_

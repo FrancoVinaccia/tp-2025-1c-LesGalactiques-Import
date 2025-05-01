@@ -33,6 +33,8 @@ t_instruccion* inst_actual = NULL;
 
 char* nombre_cpu;
 
+bool cpu_terminada = false;
+
 int main(int argc, char* argv[]) {
 
     if(argc != 2) {
@@ -139,6 +141,7 @@ void manejar_comu_dispatch() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_dispatch_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(cpu_terminada) break;
             log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
             break;
         }
@@ -156,11 +159,20 @@ void manejar_comu_dispatch() {
                 log_info(LOGGER_CPU, "Se termino el ciclo ");             
                 break;
 
+            case KERNEL_TERMINADO:
+                log_warning(LOGGER_CPU, "\nSe ha recibido la señal de que el kernel ha terminado");
+                cpu_terminada = true;
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
         }
+
+        if(cpu_terminada) break;
+
     }
+    terminar_cpu();
 }
 
 void manejar_comu_interrupt() {
@@ -168,6 +180,7 @@ void manejar_comu_interrupt() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_interrupt_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(cpu_terminada) break;
             log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
             break;
         }
@@ -176,10 +189,14 @@ void manejar_comu_interrupt() {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_CPU, "Hanshake Kernel recibido");
                 break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Interrupt): %d", cod);
                 break;
         }
+
+        if(cpu_terminada) break;
+
     }
 }
 
@@ -188,6 +205,7 @@ void manejar_comu_memoria() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(cpu_terminada) break;
             log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
             break;
         }
@@ -212,5 +230,29 @@ void manejar_comu_memoria() {
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
+
+        if(cpu_terminada) break;
     }
+}
+
+void destruir_semaforos_y_mutexs() {
+    sem_destroy(&sem_instruccion);
+    pthread_mutex_destroy(&mutex_syscall);
+    pthread_mutex_destroy(&mutex_respuesta);
+    pthread_mutex_destroy(&mutex_interrupcion);
+
+    log_info(LOGGER_CPU, "Se destruyeron los semaforos y mutexs");
+}
+
+void terminar_cpu() {
+    close(socket_dispatch_kernel);
+    close(socket_interrupt_kernel);
+    close(socket_memoria);
+
+    destruir_semaforos_y_mutexs();
+    config_destroy(CONFIG_CPU);
+
+    log_warning(LOGGER_CPU, "Se destruyo la CPU");
+    log_destroy(LOGGER_CPU);
+    exit(EXIT_SUCCESS);
 }
