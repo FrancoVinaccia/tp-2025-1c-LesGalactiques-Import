@@ -145,9 +145,9 @@ void intentar_mover_a_execute() {
 
     t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
     if(pcb == NULL) {
-        log_info(LOGGER_KERNEL, "No hay procesos en READY para mover a EXECUTE");
-        log_info(LOGGER_KERNEL, "Se termina la ejecucion del programa");
-        //terminar_kernel();
+        log_warning(LOGGER_KERNEL, "\nNo hay procesos en READY para mover a EXECUTE");
+        log_warning(LOGGER_KERNEL, "Se termina la ejecucion del programa");
+        terminar_kernel();
         return;
     }
 

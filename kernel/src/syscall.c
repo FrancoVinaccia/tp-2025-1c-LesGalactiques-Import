@@ -28,33 +28,8 @@ void exit_proc(uint32_t pid) {
         return;
     }
 
-    eliminar_pcb_lista(lista_procesos, pid);
-    eliminar_pcb_lista(cola_new, pid);
-    eliminar_pcb_lista(cola_ready, pid);
-    eliminar_pcb_lista(cola_exec, pid);
-    eliminar_pcb_lista(cola_blocked, pid);
-    eliminar_pcb_lista(cola_sus_blocked, pid);
-    eliminar_pcb_lista(cola_sus_ready, pid);
-    
-    if(pcb->path) {
-        free(pcb->path);
-        pcb->path = NULL;
-    }
-    
-    if(pcb->metricas) {
-        for(int i=0; i < list_size(pcb->metricas); i++) {
-            t_metrica* met = list_get(pcb->metricas, i);
-            if(met) {
-                if(met->metrica_estado) free(met->metrica_estado);
-                if(met->metrica_tiempo) free(met->metrica_tiempo);
-                free(met);
-            }
-        }
-        list_destroy(pcb->metricas);
-        pcb->metricas = NULL;
-    }
+    limpiar_proceso(pcb);
 
-    free(pcb);
     pthread_mutex_unlock(&mutex_lista_proceso);
 
     enviar_proceso_finalizado(socket_memoria, pid);

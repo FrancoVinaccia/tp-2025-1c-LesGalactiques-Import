@@ -140,7 +140,7 @@ void enviar_handshake(int socket, op_code codigo) {
     }
 
     free(a_enviar);
-    //eliminar_paquete(paquete);
+    eliminar_paquete(paquete);
 }
 
 void crear_buffer(t_paquete *paquete) {

@@ -99,6 +99,36 @@ void inicializar_config(char* arg){
     IP_KERNEL = config_get_string_value(CONFIG_KERNEL, "IP_KERNEL");
 }
 
+void iniciar_kernel() {
+    sem_init(&sem_io, 0, 0);
+    sem_init(&sem_cpu, 0, 0);
+    sem_init(&sem_respuesta_io, 0, 0);
+    sem_init(&sem_handshake_cpu, 0, 0);
+    sem_init(&sem_espacio_memoria, 0, 0);
+    sem_init(&sem_liberar_espacio, 0, 0);
+    sem_init(&sem_dump_memory, 0, 0);
+
+    lista_cpus = list_create();
+    lista_procesos = list_create();
+    lista_ios = list_create();
+    cola_new = list_create();
+    cola_exec = list_create();
+    cola_ready = list_create();
+    cola_blocked = list_create();
+    cola_sus_blocked = list_create();
+    cola_sus_ready = list_create();
+
+    pthread_mutex_init(&mutex_cola_blocked, NULL);
+    pthread_mutex_init(&mutex_cola_new, NULL);
+    pthread_mutex_init(&mutex_cola_exec, NULL);
+    pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_lista_proceso, NULL);
+    pthread_mutex_init(&mutex_lista_cpus, NULL);
+    pthread_mutex_init(&mutex_mensaje, NULL);
+    pthread_mutex_init(&mutex_pid, NULL);
+    pthread_mutex_init(&mutex_cola_sus_ready, NULL);
+}
+
 void iniciar_conexiones() {
     // Conexion a Memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
@@ -144,36 +174,6 @@ void iniciar_conexiones() {
 
     pthread_create(&hilo_server_io, NULL, escuchar_io, NULL);
     pthread_detach(hilo_server_io);
-}
-
-void iniciar_kernel() {
-    sem_init(&sem_io, 0, 0);
-    sem_init(&sem_cpu, 0, 0);
-    sem_init(&sem_respuesta_io, 0, 0);
-    sem_init(&sem_handshake_cpu, 0, 0);
-    sem_init(&sem_espacio_memoria, 0, 0);
-    sem_init(&sem_liberar_espacio, 0, 0);
-    sem_init(&sem_dump_memory, 0, 0);
-
-    lista_cpus = list_create();
-    lista_procesos = list_create();
-    lista_ios = list_create();
-    cola_new = list_create();
-    cola_exec = list_create();
-    cola_ready = list_create();
-    cola_blocked = list_create();
-    cola_sus_blocked = list_create();
-    cola_sus_ready = list_create();
-
-    pthread_mutex_init(&mutex_cola_blocked, NULL);
-    pthread_mutex_init(&mutex_cola_new, NULL);
-    pthread_mutex_init(&mutex_cola_exec, NULL);
-    pthread_mutex_init(&mutex_cola_ready, NULL);
-    pthread_mutex_init(&mutex_lista_proceso, NULL);
-    pthread_mutex_init(&mutex_lista_cpus, NULL);
-    pthread_mutex_init(&mutex_mensaje, NULL);
-    pthread_mutex_init(&mutex_pid, NULL);
-    pthread_mutex_init(&mutex_cola_sus_ready, NULL);
 }
 
 void* manejar_comunicaciones_memoria() {
@@ -336,11 +336,12 @@ void* procesar_conexion_dispatch(void* void_args) {
                 char* nombre_cpu = recibir_nombre(socket_cliente);
 
                 t_cpus* cpu_d = malloc(sizeof(t_cpus));
-                cpu_d->nombre = nombre_cpu;
+                cpu_d->nombre = strdup(nombre_cpu);
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocpuada = false;
                 cpu_actual = cpu_d;
 
+                free(nombre_cpu);
                 sem_post(&sem_handshake_cpu);
                 break;  
             
@@ -356,6 +357,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 log_info(LOGGER_KERNEL, "Se ejecuta la syscall init_proc");
 
                 init_proc(init->path, init->tamanio);
+                free(init->path);
                 free(init);
 
                 sale_del_estado(pcb, EXEC);
@@ -517,4 +519,115 @@ void* procesar_conexion_io(void* void_args) {
         }
     }
     return NULL;
+}
+
+void limpiar_proceso(t_pcb_kernel* pcb) {
+    eliminar_pcb_lista(lista_procesos, pcb->pid);
+    eliminar_pcb_lista(cola_new, pcb->pid);
+    eliminar_pcb_lista(cola_ready, pcb->pid);
+    eliminar_pcb_lista(cola_exec, pcb->pid);
+    eliminar_pcb_lista(cola_blocked, pcb->pid);
+    eliminar_pcb_lista(cola_sus_blocked, pcb->pid);
+    eliminar_pcb_lista(cola_sus_ready, pcb->pid);
+    
+    if(pcb->path) {
+        free(pcb->path);
+        pcb->path = NULL;
+    }
+    
+    if(pcb->metricas) {
+        for(int i=0; i < list_size(pcb->metricas); i++) {
+            t_metrica* met = list_get(pcb->metricas, i);
+            if(met) {
+                if(met->metrica_estado) free(met->metrica_estado);
+                if(met->metrica_tiempo) free(met->metrica_tiempo);
+                free(met);
+            }
+        }
+        list_destroy(pcb->metricas);
+        pcb->metricas = NULL;
+    }
+
+    free(pcb);
+}
+
+void destruir_semaforos_y_mutexs() {
+    sem_destroy(&sem_io);
+    sem_destroy(&sem_cpu);
+    sem_destroy(&sem_respuesta_io);
+    sem_destroy(&sem_handshake_cpu);
+    sem_destroy(&sem_espacio_memoria);
+    sem_destroy(&sem_liberar_espacio);
+    sem_destroy(&sem_dump_memory);
+
+    pthread_mutex_destroy(&mutex_cola_blocked);
+    pthread_mutex_destroy(&mutex_cola_new);
+    pthread_mutex_destroy(&mutex_cola_exec);
+    pthread_mutex_destroy(&mutex_cola_ready);
+    pthread_mutex_destroy(&mutex_lista_proceso);
+    pthread_mutex_destroy(&mutex_lista_cpus);
+    pthread_mutex_destroy(&mutex_mensaje);
+    pthread_mutex_destroy(&mutex_pid);
+    pthread_mutex_destroy(&mutex_cola_sus_ready);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron los mutex y semaforos");
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpu = list_get(lista_cpus, i);
+        if(cpu->nombre) {
+            free(cpu->nombre);
+        }
+        close(cpu->socket_cpu_dispatch);
+        close(cpu->socket_cpu_interrupt);
+        free(cpu);
+    }
+    list_destroy(lista_cpus);
+
+    for(int i=0; i < list_size(lista_procesos); i++) {
+        t_pcb_kernel* pcb = list_get(lista_procesos, i);
+        limpiar_proceso(pcb);
+        i--;
+    }
+    list_destroy(lista_procesos);
+
+    for(int i=0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(io->nombre) {
+            free(io->nombre);
+        }
+        if(io->bloqueados) {
+            list_destroy(io->bloqueados);
+        }
+        close(io->socket);
+        free(io);
+    }
+    list_destroy(lista_ios);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron las listas");
+}
+
+void limpiar_y_destruir_colas() {
+    list_destroy(cola_new);
+    list_destroy(cola_ready);
+    list_destroy(cola_exec);
+    list_destroy(cola_blocked);
+    list_destroy(cola_sus_blocked);
+    list_destroy(cola_sus_ready);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron las colas");
+}
+
+void terminar_kernel() {
+    destruir_semaforos_y_mutexs();
+    limpiar_y_destruir_listas();
+    limpiar_y_destruir_colas();
+
+    config_destroy(CONFIG_KERNEL);
+    close(socket_memoria);
+    
+    log_warning(LOGGER_KERNEL, "Se destruyo el kernel");
+    log_destroy(LOGGER_KERNEL);
+    exit(EXIT_SUCCESS);
 }
