@@ -44,8 +44,10 @@ t_init_proc* deserializar_init_proc(t_buffer* buffer) {
     memcpy(&tam_path, stream + desplazamiento, sizeof(int));
     desplazamiento += sizeof(int);
 
-    init_proc->path = malloc(tam_path);
+    // Se agrega esto porque si no ocurre un error en la lectura, no grave pero aparece si se usa valgrind
+    init_proc->path = malloc(tam_path + 1);
     memcpy(init_proc->path, stream + desplazamiento, tam_path);
+    init_proc->path[tam_path] = '\0';
     desplazamiento += tam_path;
 
     memcpy(&init_proc->tamanio, stream + desplazamiento, sizeof(int));
@@ -75,8 +77,10 @@ t_syscall_io* deserializar_syscall_io(t_buffer* buffer) {
     memcpy(&tam_nombre_io, stream + desplazamiento, sizeof(int));
     desplazamiento += sizeof(int);
 
-    syscall_io->nombre_io = malloc(tam_nombre_io);
+    // Se agrega esto porque si no ocurre un error en la lectura, no grave pero aparece si se usa valgrind
+    syscall_io->nombre_io = malloc(tam_nombre_io + 1);
     memcpy(syscall_io->nombre_io, stream + desplazamiento, tam_nombre_io);
+    syscall_io->nombre_io[tam_nombre_io] = '\0';
     desplazamiento += tam_nombre_io;
 
     memcpy(&syscall_io->milisegundos, stream + desplazamiento, sizeof(int));

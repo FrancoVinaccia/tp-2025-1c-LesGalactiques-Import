@@ -74,6 +74,8 @@ extern int rta_liberar_espacio;
 extern int rta_dump_memory;
 extern bool esperando_fin_io;
 
+extern bool kernel_terminado;
+
 typedef struct {
     t_estado estado;
     int cant_entradas;

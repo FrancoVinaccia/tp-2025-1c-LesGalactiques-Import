@@ -20,7 +20,7 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <dirent.h>
-
+#include <errno.h>
 #include <sys/time.h>
 
 /**

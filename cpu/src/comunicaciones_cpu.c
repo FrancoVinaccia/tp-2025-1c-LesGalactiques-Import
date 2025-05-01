@@ -99,7 +99,7 @@ void pedir_instruccion_memoria(uint32_t pid, int pc) {
 void enviar_syscall_io_kernel(int socket, t_pcb_cpu* pcb, t_instruccion* inst) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SYSCALL_IO);
 
-    int tam_nombre = strlen(inst->param1);
+    int tam_nombre = strlen(inst->param1) + 1;
     paquete->buffer->size = sizeof(uint32_t) + sizeof(int) * 3 + tam_nombre;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int desplazaminto = 0;
@@ -128,7 +128,7 @@ void enviar_syscall_io_kernel(int socket, t_pcb_cpu* pcb, t_instruccion* inst) {
 void enviar_syscall_init_kernel(int socket, t_pcb_cpu* pcb, t_instruccion* inst) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SYSCALL_INIT_PROC);
 
-    int tam_path = strlen(inst->param1);
+    int tam_path = strlen(inst->param1) + 1;
     paquete->buffer->size = sizeof(uint32_t) + sizeof(int) * 3 + tam_path;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int desplazaminto = 0;

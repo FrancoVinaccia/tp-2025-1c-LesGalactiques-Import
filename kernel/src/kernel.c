@@ -48,6 +48,8 @@ int rta_liberar_espacio;
 int rta_dump_memory;
 bool esperando_fin_io = false;
 
+bool kernel_terminado = false;
+
 int main(int argc, char* argv[]){
 
     if(argc != 3) {
@@ -183,28 +185,22 @@ void* manejar_comunicaciones_memoria() {
 
 void* escuchar_dispatch() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_dispatch ha iniciado");
-    while(server_escuchar("KERNEL_DISPATCH", socket_server_dispatch)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_dispatch termino inesperadamente.");
+    server_escuchar("KERNEL_DISPATCH", socket_server_dispatch);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_dispatch termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_interrupt() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_interrupt ha iniciado");
-    while(server_escuchar("KERNEL_INTERRUPT", socket_server_interrupt)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_interrupt termino inesperadamente.");
+    server_escuchar("KERNEL_INTERRUPT", socket_server_interrupt);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_interrupt termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_io() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_interrupt ha iniciado");
-    while(server_escuchar("KERNEL_IO", socket_server_io)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_io termino inesperadamente.");
+    server_escuchar("KERNEL_IO", socket_server_io);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_io termino inesperadamente.");
     return NULL;
 }
 
@@ -212,7 +208,7 @@ void* escuchar_io() {
 
 // PROBABLEMENTE HAYA PASARLE EL HILO DEL SERVIDOR (DISP, INTRR O IO) A ESTA FUNCION
 int server_escuchar(char *server_name, int server_socket) {
-    while (1) {
+    while (!kernel_terminado) {
         int cliente_socket = esperar_cliente(server_socket, LOGGER_KERNEL);
 
         if (cliente_socket == -1) {
@@ -248,7 +244,7 @@ int server_escuchar(char *server_name, int server_socket) {
 
         if (pthread_create(&hilo_cliente, NULL, funcion, (void*)args) != 0) {
             log_error(LOGGER_KERNEL, "[%s] Error al crear hilo para cliente.", server_name);
-            
+            free(args->server_name);
             free(args);
             close(cliente_socket);
             continue;
@@ -317,7 +313,6 @@ void manejar_comu_memoria() {
 void* procesar_conexion_dispatch(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
-    char* server_name = strdup(args->server_name);
     free(args->server_name);
     free(args);
 
@@ -326,7 +321,6 @@ void* procesar_conexion_dispatch(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
             break;
         }
 
@@ -414,7 +408,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 break;
 
             default:
-                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", server_name, cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_DISPATCH: %d", cod);
                 break;
         }
     }
@@ -424,7 +418,6 @@ void* procesar_conexion_dispatch(void* void_args) {
 void* procesar_conexion_interrupt(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
-    //char* server_name = strdup(args->server_name);
     free(args->server_name);
     free(args);
 
@@ -433,7 +426,6 @@ void* procesar_conexion_interrupt(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
             break;
         }
 
@@ -462,7 +454,7 @@ void* procesar_conexion_interrupt(void* void_args) {
 
             default:
                 // Interrupt recibe codigos rarisimos
-                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", "kernel interrupt", cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
     }
@@ -472,7 +464,6 @@ void* procesar_conexion_interrupt(void* void_args) {
 void* procesar_conexion_io(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
-    char* server_name = strdup(args->server_name);
     free(args->server_name);
     free(args);
 
@@ -481,7 +472,6 @@ void* procesar_conexion_io(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
             break;
         }
 
@@ -514,7 +504,7 @@ void* procesar_conexion_io(void* void_args) {
                 break;
 
             default:
-                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor %s: %d", server_name, cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_IO: %d", cod);
                 break;
         }
     }
@@ -620,6 +610,12 @@ void limpiar_y_destruir_colas() {
 }
 
 void terminar_kernel() {
+    kernel_terminado = true;
+
+    close(socket_server_dispatch);
+    close(socket_server_interrupt);
+    close(socket_server_io);
+
     destruir_semaforos_y_mutexs();
     limpiar_y_destruir_listas();
     limpiar_y_destruir_colas();
