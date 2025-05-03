@@ -135,8 +135,7 @@ void* procesar_conexion_memoria(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_warning(LOGGER_MEMORIA, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
+            log_error(LOGGER_MEMORIA, "CLIENTE DESCONECTADO");
             break;
         }
 
@@ -211,18 +210,11 @@ void* procesar_conexion_memoria(void* void_args) {
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
                 break;
-
-            case KERNEL_TERMINADO:
-                log_warning(LOGGER_MEMORIA, "\nSe ha recibido la señal de que el kernel ha terminado");
-                memoria_terminada = true;
-                break;
                 
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
-
-        if(memoria_terminada) break;
 
     }
     terminar_memoria();

@@ -142,7 +142,7 @@ void manejar_comu_dispatch() {
         ssize_t bytes_recibidos = recv(socket_dispatch_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(cpu_terminada) break;
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE DISPATCH");
             break;
         }
 
@@ -159,18 +159,10 @@ void manejar_comu_dispatch() {
                 log_info(LOGGER_CPU, "Se termino el ciclo ");             
                 break;
 
-            case KERNEL_TERMINADO:
-                log_warning(LOGGER_CPU, "\nSe ha recibido la señal de que el kernel ha terminado");
-                cpu_terminada = true;
-                break;
-
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
         }
-
-        if(cpu_terminada) break;
-
     }
     terminar_cpu();
 }
@@ -181,7 +173,7 @@ void manejar_comu_interrupt() {
         ssize_t bytes_recibidos = recv(socket_interrupt_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(cpu_terminada) break;
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE INTERRUPT");
             break;
         }
 
@@ -194,9 +186,6 @@ void manejar_comu_interrupt() {
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Interrupt): %d", cod);
                 break;
         }
-
-        if(cpu_terminada) break;
-
     }
 }
 
@@ -206,7 +195,7 @@ void manejar_comu_memoria() {
         ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(cpu_terminada) break;
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            log_error(LOGGER_CPU, "MEMORIA DESCONECTADO");
             break;
         }
 
@@ -230,8 +219,6 @@ void manejar_comu_memoria() {
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
-
-        if(cpu_terminada) break;
     }
 }
 

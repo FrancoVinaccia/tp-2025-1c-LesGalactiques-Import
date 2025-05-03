@@ -98,9 +98,6 @@ void manejar_comu_kernel() {
                 
                 break;
         }
-
-        if(io_terminada) break;
-
     }
     terminar_io();
 }

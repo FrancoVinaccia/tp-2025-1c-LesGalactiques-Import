@@ -643,8 +643,6 @@ void limpiar_y_destruir_colas() {
 
 void terminar_kernel() {
     kernel_terminado = true;
-    enviar_desconexiones();
-    usleep(1000);
 
     close(socket_server_dispatch);
     close(socket_server_interrupt);
