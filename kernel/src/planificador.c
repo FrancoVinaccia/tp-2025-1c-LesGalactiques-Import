@@ -29,6 +29,9 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     pcb->tamanio = tamanio;
 
     pcb->path = strdup(path);
+
+    pcb->tiempo_ejecucion_anterior = 0;
+    pcb->estimacion_anterior = ESTIMACION_INICIAL;
     
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -66,9 +69,9 @@ t_list* iniciar_metricas_proceso() {
 
         t_metrica_tiempo* metrica_tiempo = malloc(sizeof(t_metrica_tiempo));
         metrica_tiempo->estado = i;
-        metrica_tiempo->tiempo_inicial = 0.0;
-        metrica_tiempo->tiempo_final = 0.0;
-        metrica_tiempo->tiempo_total = 0.0;
+        metrica_tiempo->tiempo_inicial = 0;
+        metrica_tiempo->tiempo_final = 0;
+        metrica_tiempo->tiempo_total = 0;
 
         metrica->metrica_estado = metrica_estado;
         metrica->metrica_tiempo = metrica_tiempo;
@@ -95,10 +98,8 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
 
         sale_del_estado(pcb, NEW);
 
-        // detener_contador(pcb, NEW)
-        // !!!! EL TEMA DEL TIEMPO SE PUEDE USAR TOMANDO EL TIEMPO DE LOS LOGGERS !!!!
-
         mover_a_ready(pcb);
+        // if(SRT) { if (cpus_ocupadas) {....}}
         return 1;
     } else {
         return 0;
@@ -176,7 +177,7 @@ t_pcb_kernel* obtener_proceso_por_algoritmo() {
     } else if (strcmp(ALGORITMO_PLANIFICACION, "SJF") == 0) {
         return obtener_proceso_sjf();
     } else if (strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
-        return obtener_proceso_srt();
+        return obtener_proceso_sjf();
     }
     return NULL;
 }
@@ -293,12 +294,56 @@ t_pcb_kernel* obtener_proceso_fifo() {
     return pcb_actual;
 }
 
+// Est(n) = Estimado de la ráfaga anterior
+// R(n) = Lo que realmente ejecutó en CPU la ráfaga anterior
+// Est(n+1) =  R(n) + (1 - alfa) Est(n)
+
 t_pcb_kernel* obtener_proceso_sjf() {
-    return NULL;
+    pthread_mutex_lock(&mutex_cola_ready);
+
+    if(list_size(cola_ready) == 0) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return NULL;
+    }
+
+    t_pcb_kernel* pcb_a_ejecutar = NULL;
+    uint32_t estimacion_menor = UINT32_MAX;
+
+    for(int i=0; i < list_size(cola_ready); i++) {
+        t_pcb_kernel* pcb_actual = list_get(cola_ready, i);
+        uint32_t estimacion_actual = calcular_estimacion_proxima(pcb_actual);
+        if(estimacion_actual < estimacion_menor) {
+            estimacion_menor = estimacion_actual;
+            pcb_a_ejecutar = pcb_actual;
+        }
+    }
+
+    if(pcb_a_ejecutar == NULL) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return NULL;
+    }
+
+    eliminar_pcb_lista(cola_ready, pcb_a_ejecutar->pid);
+
+    pthread_mutex_unlock(&mutex_cola_ready);
+
+    return pcb_a_ejecutar;
 }
 
-t_pcb_kernel* obtener_proceso_srt() {
-    return NULL;
+uint32_t calcular_estimacion_proxima(t_pcb_kernel* pcb) {
+    // Est(n+1)=     ALFA *           Re(n)                 +  (1 - ALFA) *       Est(n)
+    return          (ALFA * pcb->tiempo_ejecucion_anterior) + ((1 - ALFA) * pcb->estimacion_anterior);
+}
+
+void manejar_srt(t_pcb_kernel* pcb_ready) {
+    pthread_mutex_lock(&mutex_lista_cpus);
+    t_cpus* cpu_libre = obtener_cpu_libre();
+    pthread_mutex_unlock(&mutex_lista_cpus);
+    if(cpu_libre == NULL) {
+        uint32_t estimacion_menor = UINT32_MAX;
+
+    }
+    return;
 }
 
 // Metricas de Tiempo
@@ -313,16 +358,20 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     t_metrica* metrica = list_get(pcb->metricas, estado);
 
     metrica->metrica_tiempo->tiempo_final = obtener_tiempo_actual();
-    double dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
+    uint32_t dif = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, metrica->metrica_tiempo->tiempo_final);
     metrica->metrica_tiempo->tiempo_total += dif;
+
+    if(estado == EXEC) {
+        pcb->tiempo_ejecucion_anterior = dif;
+    }
 }
 
-double obtener_tiempo_actual() {
+uint32_t obtener_tiempo_actual() {
     struct timeval tv;
     gettimeofday(&tv, NULL);
-    return tv.tv_sec + tv.tv_usec / 1e6;
+    return (uint32_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
 
-double calcular_dif_tiempos(double tiempo_inicial, double tiempo_final) {
+uint32_t calcular_dif_tiempos(uint32_t tiempo_inicial, uint32_t tiempo_final) {
     return tiempo_final - tiempo_inicial;
 }

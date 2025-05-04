@@ -181,6 +181,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
             list_add(cola_sus_ready, pcb);
 
             entra_a_nuevo_estado(pcb, SUSP_READY);
+            // if(SRT) { if (cpus_ocupadas) {....}}
 
             mover_ready_io(io);
 
@@ -201,6 +202,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
             list_add(cola_ready, pcb);
     
             entra_a_nuevo_estado(pcb, READY);
+            // if(SRT) { if (cpus_ocupadas) {....}}
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
@@ -221,11 +223,15 @@ void mover_ready_io(t_io* io) {
     if(list_size(io->bloqueados) > 0) {
         t_pcb_kernel* pcb_bloqueado = list_remove(io->bloqueados, 0);
 
-        sale_del_estado(pcb_bloqueado, BLOCKED);
+        // EJECUTA LA IO EL PROCESO QUE ESTABA BLOQUEADO
 
-        list_add(cola_ready, pcb_bloqueado);
+        // sale_del_estado(pcb_bloqueado, BLOCKED);
+
+        // list_add(cola_ready, pcb_bloqueado);
     
-        entra_a_nuevo_estado(pcb_bloqueado, READY);
+        // entra_a_nuevo_estado(pcb_bloqueado, READY);
+
+        // if(SRT) { if (cpus_ocupadas) {....}}
 
         log_info(LOGGER_KERNEL, "El proceso %d deja de estar bloqueado por la IO %s", pcb_bloqueado->pid, io->nombre);
     } else{
@@ -244,6 +250,8 @@ void dump_memory(t_pcb_kernel* pcb) {
 
         log_info(LOGGER_KERNEL, "Dump de memoria realizado correctamente");
         mover_a_ready(pcb);
+        
+        // if(SRT) { if (cpus_ocupadas) {....}}
     } else {
         rta_dump_memory = 0;
         pthread_mutex_unlock(&mutex_mensaje);

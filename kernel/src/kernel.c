@@ -15,6 +15,8 @@ char* PUERTO_ESCUCHA_INTERRUPT;
 char* PUERTO_ESCUCHA_IO;
 char* ALGORITMO_PLANIFICACION;
 char* ALGORITMO_COLA_NEW;
+int ALFA;
+int ESTIMACION_INICIAL;
 int TIEMPO_SUSPENSION;
 char* LOG_LEVEL;
 char* IP_KERNEL;
@@ -93,8 +95,10 @@ void inicializar_config(char* arg){
     PUERTO_ESCUCHA_DISPATCH = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_DISPATCH");
     PUERTO_ESCUCHA_INTERRUPT = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_INTERRUPT");
     PUERTO_ESCUCHA_IO = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_IO");
-    ALGORITMO_PLANIFICACION = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_PLANIFICACION");
-    ALGORITMO_COLA_NEW = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_COLA_NEW");
+    ALGORITMO_PLANIFICACION = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_CORTO_PLAZO");
+    ALGORITMO_COLA_NEW = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_INGRESO_A_READY");
+    ALFA = config_get_int_value(CONFIG_KERNEL, "ALFA");
+    ESTIMACION_INICIAL = config_get_int_value(CONFIG_KERNEL, "ESTIMACION_INICIAL");
     TIEMPO_SUSPENSION = config_get_int_value(CONFIG_KERNEL,"TIEMPO_SUSPENSION");
     LOG_LEVEL = config_get_string_value(CONFIG_KERNEL, "LOG_LEVEL");
 
@@ -508,11 +512,15 @@ void* procesar_conexion_io(void* void_args) {
 
                 t_io* io = obtener_io(pcb_levantado->nombre_io);
 
+                //bool ocurrio_srt = 
                 manejar_fin_io(pcb_levantado->pid, io);
+
                 free(pcb_levantado->nombre_io);
                 free(pcb_levantado);
 
-                intentar_mover_a_execute();
+                //if(!ocurrio_srt) {
+                    intentar_mover_a_execute();
+                //}
 
                 break;
 

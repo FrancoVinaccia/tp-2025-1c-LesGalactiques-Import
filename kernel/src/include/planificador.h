@@ -37,13 +37,13 @@ void ejecutar_proceso(t_cpus*, t_pcb_kernel*);
 void modificar_estado_cpu(t_cpus*, uint32_t);
 void marcar_cpu_libre(int);
 void intentar_inicializar_proceso_new();
-double obtener_tiempo_actual();
-double calcular_dif_tiempos();
+uint32_t obtener_tiempo_actual();
+uint32_t calcular_dif_tiempos();
 
 t_pcb_kernel* obtener_proceso_fifo();
 t_pcb_kernel* obtener_proceso_new();
-// TODO
 t_pcb_kernel* obtener_proceso_sjf();
-t_pcb_kernel* obtener_proceso_srt();
+uint32_t calcular_estimacion(t_pcb_kernel*);
+void manejar_srt();
 
 #endif //PLANIFICADOR_H_

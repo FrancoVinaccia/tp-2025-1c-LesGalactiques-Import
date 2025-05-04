@@ -16,6 +16,8 @@ extern char* PUERTO_ESCUCHA_INTERRUPT;
 extern char* PUERTO_ESCUCHA_IO;
 extern char* ALGORITMO_PLANIFICACION;
 extern char* ALGORITMO_COLA_NEW;
+extern int ALFA;
+extern int ESTIMACION_INICIAL;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
 extern char* IP_KERNEL;
@@ -83,9 +85,9 @@ typedef struct {
 
 typedef struct {
     t_estado estado;
-    double tiempo_total;
-    double tiempo_inicial;
-    double tiempo_final;
+    uint32_t tiempo_total;
+    uint32_t tiempo_inicial;
+    uint32_t tiempo_final;
 } t_metrica_tiempo;
 
 typedef struct {
@@ -99,6 +101,8 @@ typedef struct{
     t_list* metricas;
     int tamanio;
     char* path;
+    uint32_t tiempo_ejecucion_anterior;
+    uint32_t estimacion_anterior;
 } t_pcb_kernel;
 
 typedef struct {
