@@ -43,7 +43,7 @@ uint32_t calcular_dif_tiempos();
 t_pcb_kernel* obtener_proceso_fifo();
 t_pcb_kernel* obtener_proceso_new();
 t_pcb_kernel* obtener_proceso_sjf();
-uint32_t calcular_estimacion(t_pcb_kernel*);
+uint32_t calcular_estimacion_proxima(t_pcb_kernel*);
 void manejar_srt();
 
 #endif //PLANIFICADOR_H_

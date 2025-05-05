@@ -49,13 +49,13 @@ typedef struct {
     char* nombre;
     int socket_cpu_dispatch;
     int socket_cpu_interrupt;
-    bool esta_ocpuada;
+    bool esta_ocupada;
     uint32_t pid_ejecutado;
 } t_cpus;
 
 typedef struct {
     char* nombre;
-    bool esta_ocpuada;
+    bool esta_ocupada;
     t_list* bloqueados;
     int socket;
 } t_io;

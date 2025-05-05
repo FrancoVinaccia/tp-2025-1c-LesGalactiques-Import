@@ -48,24 +48,24 @@ void exit_proc(uint32_t pid) {
     intentar_inicializar_proceso_new();
 }
 
-void syscall_io(char* nombre_io, int milisegundos, uint32_t pid) {
-    t_io* io = obtener_io(nombre_io);
+void syscall_io(t_syscall_io* pcb_io) {
+    t_io* io = obtener_io(pcb_io->nombre_io);
 
     if(io == NULL) {
         log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
-        exit_proc(pid);
+        exit_proc(pcb_io->pid);
         return;
     }
 
-    t_pcb_kernel* pcb = obtener_proceso(pid);
+    t_pcb_kernel* pcb = obtener_proceso(pcb_io->pid);
 
-    if(io->esta_ocpuada) {
-        list_add(io->bloqueados, pcb);
+    if(io->esta_ocupada) {
+        list_add(io->bloqueados, pcb_io);
         entra_a_nuevo_estado(pcb, BLOCKED);
-        log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", nombre_io);
+        log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", pcb_io->nombre_io);
     } else {
-        io->esta_ocpuada = true;
-        enviar_peticion_io(io->socket, PETICION_IO, pid, milisegundos);
+        io->esta_ocupada = true;
+        enviar_peticion_io(io->socket, PETICION_IO, pcb_io->pid, pcb_io->milisegundos);
 
         pthread_mutex_lock(&mutex_cola_blocked);
         list_add(cola_blocked, pcb);
@@ -73,8 +73,11 @@ void syscall_io(char* nombre_io, int milisegundos, uint32_t pid) {
 
         entra_a_nuevo_estado(pcb, BLOCKED);
 
-        empezar_contador_suspension(pcb->pid, io->nombre);
+        empezar_contador_suspension(pcb_io->pid, io->nombre);
         log_info(LOGGER_KERNEL, "Se va a mimir");
+        
+        free(pcb_io->nombre_io);
+        free(pcb_io);
     }
 }
 
@@ -183,7 +186,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
             entra_a_nuevo_estado(pcb, SUSP_READY);
             // if(SRT) { if (cpus_ocupadas) {....}}
 
-            mover_ready_io(io);
+            ejecutar_io_pcb_bloqueado(io);
 
             intentar_inicializar_proceso_new();
 
@@ -206,7 +209,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
-            mover_ready_io(io);
+            ejecutar_io_pcb_bloqueado(io);
 
             if(esperando_fin_io) {
                 esperando_fin_io = false;
@@ -219,23 +222,19 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
 }
 
 // VER SI FINALIZA UNA IO NO SE TIENE QUE EJCUTAR AUTOMATICAMENTE EL BLOQUEADO
-void mover_ready_io(t_io* io) {
+void ejecutar_io_pcb_bloqueado(t_io* io) {
     if(list_size(io->bloqueados) > 0) {
-        t_pcb_kernel* pcb_bloqueado = list_remove(io->bloqueados, 0);
+        t_syscall_io* pcb_bloqueado = list_remove(io->bloqueados, 0);
 
-        // EJECUTA LA IO EL PROCESO QUE ESTABA BLOQUEADO
+        log_info(LOGGER_KERNEL, "El proceso %d pasa a ejecutar la IO %s", pcb_bloqueado->pid, io->nombre);
 
-        // sale_del_estado(pcb_bloqueado, BLOCKED);
+        enviar_peticion_io(io->socket, PETICION_IO, pcb_bloqueado->pid, pcb_bloqueado->milisegundos);
 
-        // list_add(cola_ready, pcb_bloqueado);
-    
-        // entra_a_nuevo_estado(pcb_bloqueado, READY);
-
-        // if(SRT) { if (cpus_ocupadas) {....}}
-
-        log_info(LOGGER_KERNEL, "El proceso %d deja de estar bloqueado por la IO %s", pcb_bloqueado->pid, io->nombre);
+        empezar_contador_suspension(pcb_bloqueado->pid, io->nombre);
+        log_info(LOGGER_KERNEL, "Se va a mimir");
     } else{
-        log_info(LOGGER_KERNEL, "No hay procesos bloqueados por la IO %s", io->nombre);
+        io->esta_ocupada = false;
+        log_info(LOGGER_KERNEL, "La IO %s se libera", io->nombre);
     }
 }
 

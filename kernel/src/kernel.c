@@ -340,7 +340,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 t_cpus* cpu_d = malloc(sizeof(t_cpus));
                 cpu_d->nombre = strdup(nombre_cpu);
                 cpu_d->socket_cpu_dispatch = socket_cliente;
-                cpu_d->esta_ocpuada = false;
+                cpu_d->esta_ocupada = false;
                 cpu_actual = cpu_d;
 
                 free(nombre_cpu);
@@ -378,10 +378,7 @@ void* procesar_conexion_dispatch(void* void_args) {
 
                 log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
 
-                syscall_io(io->nombre_io, io->milisegundos, io->pid);
-
-                free(io->nombre_io);
-                free(io);
+                syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
@@ -497,7 +494,7 @@ void* procesar_conexion_io(void* void_args) {
                 // TENER EN CUENTA TEMA DE QUE SE CREEN 2 IOS CON MISMO NOMBRE
                 t_io* io_nueva = malloc(sizeof(t_io));
                 io_nueva->nombre = strdup(nombre_io);
-                io_nueva->esta_ocpuada = false;
+                io_nueva->esta_ocupada = false;
                 io_nueva->bloqueados = list_create();
                 io_nueva->socket = socket_cliente;
 

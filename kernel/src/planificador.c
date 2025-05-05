@@ -164,7 +164,7 @@ bool verificar_colas() {
 t_cpus* obtener_cpu_libre() {
     for(int i=0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu = list_get(lista_cpus, i);
-        if(!cpu->esta_ocpuada) {
+        if(!cpu->esta_ocupada) {
             return cpu;
         }
     }
@@ -207,7 +207,7 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
     for (int i = 0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu_act = list_get(lista_cpus, i);
         if (strcmp(cpu_act->nombre, cpu_libre->nombre) == 0) {
-            cpu_act->esta_ocpuada = true;
+            cpu_act->esta_ocupada = true;
             cpu_act->pid_ejecutado = pid;
             log_info(LOGGER_KERNEL, "Se marco como ocupada a la cpu %s", cpu_act->nombre);
             return;
@@ -220,7 +220,7 @@ void marcar_cpu_libre(int socket_cliente) {
     for(int i=0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu = list_get(lista_cpus, i);
         if(cpu->socket_cpu_dispatch == socket_cliente) {
-            cpu->esta_ocpuada = false;
+            cpu->esta_ocupada = false;
             log_info(LOGGER_KERNEL, "Se marco como libre a la cpu %s", cpu->nombre);
             break;
         }
@@ -340,7 +340,7 @@ void manejar_srt(t_pcb_kernel* pcb_ready) {
     t_cpus* cpu_libre = obtener_cpu_libre();
     pthread_mutex_unlock(&mutex_lista_cpus);
     if(cpu_libre == NULL) {
-        uint32_t estimacion_menor = UINT32_MAX;
+        //uint32_t estimacion_menor = UINT32_MAX;
 
     }
     return;
