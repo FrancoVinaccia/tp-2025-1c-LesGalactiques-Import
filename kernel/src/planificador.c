@@ -31,7 +31,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     pcb->path = strdup(path);
 
     pcb->tiempo_ejecucion_anterior = 0;
-    pcb->estimacion_anterior = ESTIMACION_INICIAL;
+    pcb->estimacion = ESTIMACION_INICIAL;
     
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -298,6 +298,7 @@ t_pcb_kernel* obtener_proceso_fifo() {
 // R(n) = Lo que realmente ejecutó en CPU la ráfaga anterior
 // Est(n+1) =  R(n) + (1 - alfa) Est(n)
 
+// ESTA FUNCION NO IRIA, YA QUE FUNCIONARIA COMO FIFO
 t_pcb_kernel* obtener_proceso_sjf() {
     pthread_mutex_lock(&mutex_cola_ready);
 
@@ -311,7 +312,7 @@ t_pcb_kernel* obtener_proceso_sjf() {
 
     for(int i=0; i < list_size(cola_ready); i++) {
         t_pcb_kernel* pcb_actual = list_get(cola_ready, i);
-        uint32_t estimacion_actual = calcular_estimacion_proxima(pcb_actual);
+        uint32_t estimacion_actual = pcb_actual->estimacion;
         if(estimacion_actual < estimacion_menor) {
             estimacion_menor = estimacion_actual;
             pcb_a_ejecutar = pcb_actual;
@@ -323,6 +324,8 @@ t_pcb_kernel* obtener_proceso_sjf() {
         return NULL;
     }
 
+    pcb_a_ejecutar->estimacion_anterior = estimacion_menor;
+
     eliminar_pcb_lista(cola_ready, pcb_a_ejecutar->pid);
 
     pthread_mutex_unlock(&mutex_cola_ready);
@@ -330,20 +333,44 @@ t_pcb_kernel* obtener_proceso_sjf() {
     return pcb_a_ejecutar;
 }
 
-uint32_t calcular_estimacion_proxima(t_pcb_kernel* pcb) {
-    // Est(n+1)=     ALFA *           Re(n)                 +  (1 - ALFA) *       Est(n)
-    return          (ALFA * pcb->tiempo_ejecucion_anterior) + ((1 - ALFA) * pcb->estimacion_anterior);
+uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estimacion_anterior) {
+    return (ALFA * ejecucion_anterior) + ((1 - ALFA) * estimacion_anterior);
 }
 
-void manejar_srt(t_pcb_kernel* pcb_ready) {
-    pthread_mutex_lock(&mutex_lista_cpus);
-    t_cpus* cpu_libre = obtener_cpu_libre();
-    pthread_mutex_unlock(&mutex_lista_cpus);
-    if(cpu_libre == NULL) {
-        //uint32_t estimacion_menor = UINT32_MAX;
+void manejar_srt(t_pcb_kernel* pcb_entrante) {
+    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
+        pthread_mutex_lock(&mutex_lista_cpus);
+        t_cpus* cpu_libre = obtener_cpu_libre();
+        pthread_mutex_unlock(&mutex_lista_cpus);
+        
+        if(cpu_libre) return;
 
+        uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion_anterior);
+
+        pthread_mutex_lock(&mutex_cola_exec);
+        for(int i=0; i < list_size(cola_exec); i++) {
+            t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
+
+            t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
+            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
+
+            uint32_t estimacion_nueva = calcular_estimacion_proxima(tiempo_ejecucion, pcb_actual->estimacion_anterior);
+            uint32_t estimacion_restante = pcb_actual->estimacion_anterior - tiempo_ejecucion;
+
+            if(estimacion_restante <= estimacion_proceso_nuevo) {
+                return;
+            }
+
+            // enviar_interrupcion_cpu();
+            // sem_wait();
+
+            // sale_estado(proceso_desalojado, EXEC)
+            // proceso_desalojado->pc = proceso_cpu->pc
+            // list_add(cola_ready, pcb_desalojado)
+
+            
+        }
     }
-    return;
 }
 
 // Metricas de Tiempo
@@ -362,6 +389,7 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_total += dif;
 
     if(estado == EXEC) {
+        pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
         pcb->tiempo_ejecucion_anterior = dif;
     }
 }
