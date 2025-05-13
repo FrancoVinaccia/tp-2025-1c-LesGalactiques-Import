@@ -39,11 +39,14 @@ void marcar_cpu_libre(int);
 void intentar_inicializar_proceso_new();
 uint32_t obtener_tiempo_actual();
 uint32_t calcular_dif_tiempos();
+t_cpus* manejar_interrupcion_por_desalojo(uint32_t);
+void resetear_estimaciones(t_pcb_kernel*);
 
 t_pcb_kernel* obtener_proceso_fifo();
 t_pcb_kernel* obtener_proceso_new();
 t_pcb_kernel* obtener_proceso_sjf();
-uint32_t calcular_estimacion_proxima(t_pcb_kernel*);
+t_pcb_kernel* obtener_proceso_pmcp();
+uint32_t calcular_estimacion_proxima(uint32_t, uint32_t);
 void manejar_srt();
 
 #endif //PLANIFICADOR_H_

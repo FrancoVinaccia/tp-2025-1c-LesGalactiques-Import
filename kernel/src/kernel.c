@@ -41,6 +41,7 @@ sem_t sem_espacio_memoria;
 sem_t sem_liberar_espacio;
 sem_t sem_dump_memory;
 sem_t sem_sus_blocked;
+sem_t sem_interrupcion;
 
 pthread_mutex_t mutex_mensaje;
 
@@ -49,6 +50,7 @@ int rta_proceso_memoria;
 int rta_liberar_espacio;
 int rta_dump_memory;
 bool esperando_fin_io = false;
+int rta_interrupcion;
 
 bool kernel_terminado = false;
 
@@ -113,6 +115,7 @@ void iniciar_kernel() {
     sem_init(&sem_espacio_memoria, 0, 0);
     sem_init(&sem_liberar_espacio, 0, 0);
     sem_init(&sem_dump_memory, 0, 0);
+    sem_init(&sem_interrupcion, 0, 0);
 
     lista_cpus = list_create();
     lista_procesos = list_create();
@@ -363,6 +366,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 free(init);
 
                 sale_del_estado(pcb, EXEC);
+                resetear_estimaciones(pcb);
                 mover_a_ready(pcb);
                 
                 marcar_cpu_libre(socket_cliente);
@@ -378,6 +382,7 @@ void* procesar_conexion_dispatch(void* void_args) {
 
                 log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
 
+                resetear_estimaciones(pcb_io);
                 syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
@@ -393,6 +398,7 @@ void* procesar_conexion_dispatch(void* void_args) {
 
                 log_info(LOGGER_KERNEL, "Se ejecuta la syscall memory_dump");
 
+                resetear_estimaciones(pcb_dump);
                 dump_memory(pcb_dump);
 
                 free(memory_dump);
@@ -454,10 +460,11 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
-                // recibir_devolucion_control
+                int rta = recibir_entero(socket_cliente);
 
-                intentar_mover_a_execute();
-                marcar_cpu_libre(socket_cliente);
+                rta_interrupcion = rta;
+
+                sem_post(&sem_interrupcion);
                 break;
 
             default:

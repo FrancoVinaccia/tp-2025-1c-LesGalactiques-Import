@@ -32,6 +32,9 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
 
     pcb->tiempo_ejecucion_anterior = 0;
     pcb->estimacion = ESTIMACION_INICIAL;
+
+    pcb->fue_desalojado = false;
+    pcb->estimacion_restante = 0;
     
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -136,7 +139,6 @@ void intentar_mover_a_execute() {
         return;
     }
 
-    
     if(verificar_colas()) {
         log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
         log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
@@ -273,11 +275,35 @@ t_pcb_kernel* obtener_proceso_new() {
             return list_remove(cola_new, 0);
         }
     } else if(strcmp(ALGORITMO_COLA_NEW, "PMCP") == 0) {
-        // LOGICA DE PCMP
+        return obtener_proceso_pmcp();
     }
     return NULL;
 }
 
+t_pcb_kernel* obtener_proceso_pmcp() {
+    t_pcb_kernel* pcb_a_inicializar;
+    uint32_t tam_minimo = UINT32_MAX;
+
+    if(list_size(cola_sus_ready) > 0) {
+        for(int i=0; i < list_size(cola_sus_blocked); i++) {
+            t_pcb_kernel* pcb_actual = list_get(cola_sus_blocked, i);
+            if(pcb_actual->tamanio < tam_minimo) {
+                pcb_a_inicializar = pcb_actual;
+                tam_minimo = pcb_actual->tamanio;
+            }
+        }
+    } else {
+        for(int i=0; i < list_size(cola_new); i++) {
+            t_pcb_kernel* pcb_actual = list_get(cola_new, i);
+            if(pcb_actual->tamanio < tam_minimo) {
+                pcb_a_inicializar = pcb_actual;
+                tam_minimo = pcb_actual->tamanio;
+            }
+        }
+    }
+
+    return pcb_a_inicializar;
+}
 
 // ALGORITMOS CORTO PLAZO
 t_pcb_kernel* obtener_proceso_fifo() {
@@ -312,7 +338,14 @@ t_pcb_kernel* obtener_proceso_sjf() {
 
     for(int i=0; i < list_size(cola_ready); i++) {
         t_pcb_kernel* pcb_actual = list_get(cola_ready, i);
-        uint32_t estimacion_actual = pcb_actual->estimacion;
+        uint32_t estimacion_actual;
+
+        if(pcb_actual->fue_desalojado) {
+            estimacion_actual = pcb_actual->estimacion_restante;
+        } else {
+            estimacion_actual = pcb_actual->estimacion;
+        }
+        
         if(estimacion_actual < estimacion_menor) {
             estimacion_menor = estimacion_actual;
             pcb_a_ejecutar = pcb_actual;
@@ -323,8 +356,6 @@ t_pcb_kernel* obtener_proceso_sjf() {
         pthread_mutex_unlock(&mutex_cola_ready);
         return NULL;
     }
-
-    pcb_a_ejecutar->estimacion_anterior = estimacion_menor;
 
     eliminar_pcb_lista(cola_ready, pcb_a_ejecutar->pid);
 
@@ -345,7 +376,7 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
         
         if(cpu_libre) return;
 
-        uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion_anterior);
+        uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
 
         pthread_mutex_lock(&mutex_cola_exec);
         for(int i=0; i < list_size(cola_exec); i++) {
@@ -354,21 +385,66 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
             t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
             uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
 
-            uint32_t estimacion_nueva = calcular_estimacion_proxima(tiempo_ejecucion, pcb_actual->estimacion_anterior);
-            uint32_t estimacion_restante = pcb_actual->estimacion_anterior - tiempo_ejecucion;
-
-            if(estimacion_restante <= estimacion_proceso_nuevo) {
-                return;
+            uint32_t estimacion_restante;
+            if(pcb_actual->estimacion_restante > 0) {
+                estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecucion;
+            } else {
+                estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
             }
 
-            // enviar_interrupcion_cpu();
-            // sem_wait();
+            if(estimacion_restante > estimacion_proceso_nuevo) {
+                eliminar_pcb_lista(cola_exec, pcb_actual->pid);
+                pcb_actual->fue_desalojado = true;
+                pcb_actual->estimacion_restante = estimacion_restante;
+                sale_del_estado(pcb_actual, EXEC);
+                pthread_mutex_unlock(&mutex_cola_exec);
 
-            // sale_estado(proceso_desalojado, EXEC)
-            // proceso_desalojado->pc = proceso_cpu->pc
-            // list_add(cola_ready, pcb_desalojado)
+                t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
 
-            
+                sem_wait(&sem_interrupcion);
+
+                int rta = rta_interrupcion;
+                rta_interrupcion = 0;
+
+                if(rta != 1) {
+                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    return;
+                }
+
+                ejecutar_proceso(cpu_liberada, pcb_entrante);
+                
+                return;
+            }            
+        }
+        pthread_mutex_unlock(&mutex_cola_exec);
+    }
+}
+
+t_cpus* manejar_interrupcion_por_desalojo(uint32_t pid_desalojado) {
+    t_cpus* cpu_liberada = NULL;
+    pthread_mutex_lock(&mutex_lista_cpus);
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpus = list_get(lista_cpus, i);
+        if(cpus->pid_ejecutado == pid_desalojado) {
+            cpu_liberada = cpus;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_cpus);
+
+    if(cpu_liberada == NULL) {
+        return NULL;
+    }
+    enviar_interrupcion_por_desalojo(cpu_liberada->socket_cpu_interrupt, pid_desalojado);
+
+    return cpu_liberada;
+}
+
+void resetear_estimaciones(t_pcb_kernel* pcb) {
+    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
+        if(pcb->fue_desalojado) {
+            pcb->fue_desalojado = false;
+            pcb->estimacion_restante = 0;
         }
     }
 }
@@ -389,6 +465,9 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_total += dif;
 
     if(estado == EXEC) {
+        if(pcb->fue_desalojado) {
+            return;
+        }
         pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
         pcb->tiempo_ejecucion_anterior = dif;
     }

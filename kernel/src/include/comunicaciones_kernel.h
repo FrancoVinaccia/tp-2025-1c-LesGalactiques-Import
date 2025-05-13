@@ -10,8 +10,8 @@ t_syscall_io* recibir_syscall_io(int);
 t_syscall_io* deserializar_syscall_io(t_buffer*);
 t_memory_dump* recibir_memory_dump(int);
 t_memory_dump* deserializar_memory_dump(t_buffer*);
-t_proceso_levantado* recibir_proceso_levantado(int socket);
-t_proceso_levantado* deserializar_proceso_levantado(t_buffer* buffer);
+t_proceso_levantado* recibir_proceso_levantado(int);
+t_proceso_levantado* deserializar_proceso_levantado(t_buffer*);
 
 
 // ENVIO DE PAQUETES
@@ -20,7 +20,8 @@ void enviar_proceso_creado(uint32_t, int ,char*);
 void enviar_proceso_cpu(int, t_pcb_kernel*);
 void enviar_proceso_finalizado(int, uint32_t);
 void enviar_dump_memory(int, t_pcb_kernel*);
-void enviar_sus_blocked(int socket, uint32_t pid);
+void enviar_sus_blocked(int, uint32_t);
 void enviar_desconexion(int);
+void enviar_interrupcion_por_desalojo(int, uint32_t);
 
 #endif //COMUNICACIONES_H_

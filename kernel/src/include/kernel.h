@@ -37,6 +37,7 @@ extern sem_t sem_handshake_cpu;
 extern sem_t sem_espacio_memoria;
 extern sem_t sem_liberar_espacio;
 extern sem_t sem_dump_memory;
+extern sem_t sem_interrupcion;
 
 extern pthread_mutex_t mutex_mensaje;
 extern pthread_mutex_t mutex_cpu_actual;
@@ -75,6 +76,7 @@ extern int rta_proceso_memoria;
 extern int rta_liberar_espacio;
 extern int rta_dump_memory;
 extern bool esperando_fin_io;
+extern int rta_interrupcion;
 
 extern bool kernel_terminado;
 
@@ -102,7 +104,10 @@ typedef struct{
     int tamanio;
     char* path;
     uint32_t tiempo_ejecucion_anterior;
-    uint32_t estimacion_anterior;
+    uint32_t estimacion;
+
+    bool fue_desalojado;
+    uint32_t estimacion_restante;
 } t_pcb_kernel;
 
 typedef struct {

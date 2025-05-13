@@ -236,6 +236,20 @@ void enviar_sus_blocked(int socket, uint32_t pid) {
     eliminar_paquete(paquete);
 }
 
+void enviar_interrupcion_por_desalojo(int socket_interrupt, uint32_t pid_desalojado) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(INT_DESALOJO);
+
+    paquete->buffer->size = sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &pid_desalojado, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket_interrupt) == -1) {
+        log_error(LOGGER_KERNEL, "Error al enviar la interrupcion a cpu");
+    }
+    eliminar_paquete(paquete);
+}
+
 void enviar_desconexion(int socket) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(KERNEL_TERMINADO);
     paquete->buffer->size = 0;
