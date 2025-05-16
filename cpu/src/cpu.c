@@ -35,6 +35,8 @@ char* nombre_cpu;
 
 bool cpu_terminada = false;
 
+uint32_t pid_ejecutando = UINT32_MAX;
+
 int main(int argc, char* argv[]) {
 
     if(argc != 2) {
@@ -154,9 +156,10 @@ void manejar_comu_dispatch() {
             case PROCESO:
                 t_pcb_cpu* pcb = recibir_proceso(socket_dispatch_kernel);
                 log_info(LOGGER_CPU, "Proceso recibido: %d", pcb->pid);
-                log_info(LOGGER_CPU, "Iniciando ciclo de instruccion");
+                pid_ejecutando = pcb->pid;
                 ejecutar_ciclo_instruccion(pcb);
-                log_info(LOGGER_CPU, "Se termino el ciclo ");             
+                log_info(LOGGER_CPU, "Se termino el ciclo ");    
+                pid_ejecutando = UINT32_MAX;         
                 break;
 
             default:
@@ -180,6 +183,18 @@ void manejar_comu_interrupt() {
         switch(cod) {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_CPU, "Hanshake Kernel recibido");
+                break;
+
+            case INT_DESALOJO:
+                uint32_t pid_desalojado = recibir_pid(socket_interrupt_kernel);
+                if(pid_desalojado != pid_ejecutando) {
+                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 0);
+                } else {
+                    pthread_mutex_lock(&mutex_interrupcion);
+                    hay_interrupcion = true;
+                    pthread_mutex_unlock(&mutex_interrupcion);
+                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 1);
+                }
                 break;
 
             default:

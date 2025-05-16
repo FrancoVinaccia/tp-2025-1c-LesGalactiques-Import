@@ -206,6 +206,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
     
             entra_a_nuevo_estado(pcb, READY);
             // if(SRT) { if (cpus_ocupadas) {....}}
+            manejar_srt(pcb);
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
@@ -251,6 +252,7 @@ void dump_memory(t_pcb_kernel* pcb) {
         mover_a_ready(pcb);
         
         // if(SRT) { if (cpus_ocupadas) {....}}
+        manejar_srt(pcb);
     } else {
         rta_dump_memory = 0;
         pthread_mutex_unlock(&mutex_mensaje);

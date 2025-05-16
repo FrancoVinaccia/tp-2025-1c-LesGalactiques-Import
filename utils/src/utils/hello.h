@@ -62,7 +62,8 @@ typedef enum {
     RESPUESTA_DUMP_MEMORY,
     DEVOLVER_CONTROL_KERNEL,
     PROCESO_SUS_BLOCKED,
-    INT_DESALOJO
+    INT_DESALOJO,
+    RTA_DESALOJO
 } op_code;
 
 typedef enum {

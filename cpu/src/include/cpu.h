@@ -48,6 +48,29 @@ extern char* nombre_cpu;
 
 extern bool cpu_terminada;
 
+extern uint32_t pid_ejecutando;
+
+// Manejo TLB
+extern t_list* tlb;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pag;
+    uint32_t marco;
+    time_t ultimo_acceso;
+    time_t tiempo_entrada;
+    // bool valida; 
+} t_entrada_tlb;
+
+// Manejo Cache
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pag;
+    char* contenido;
+    bool bit_modificado;
+    bool bit_leido;
+} t_entrada_cache;
+
 void inicializar_config(char*);
 void iniciar_conexiones();
 void iniciar_cpu();

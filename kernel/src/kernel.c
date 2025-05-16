@@ -460,6 +460,10 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
+                
+                break;
+
+            case RTA_DESALOJO:
                 int rta = recibir_entero(socket_cliente);
 
                 rta_interrupcion = rta;

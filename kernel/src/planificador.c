@@ -103,6 +103,7 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
 
         mover_a_ready(pcb);
         // if(SRT) { if (cpus_ocupadas) {....}}
+        manejar_srt(pcb);
         return 1;
     } else {
         return 0;
@@ -482,3 +483,4 @@ uint32_t obtener_tiempo_actual() {
 uint32_t calcular_dif_tiempos(uint32_t tiempo_inicial, uint32_t tiempo_final) {
     return tiempo_final - tiempo_inicial;
 }
+
