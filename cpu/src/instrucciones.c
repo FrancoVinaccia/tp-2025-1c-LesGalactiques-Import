@@ -2,6 +2,9 @@
 
 bool hay_syscall = false;
 bool hay_interrupcion = false;
+int TAM_PAGINA;
+int ENTRADAS_POR_TABLA;
+int CANT_NIVELES;
 
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
@@ -177,14 +180,73 @@ void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
     pcb->pc++;
 }
 
+// TODO:
 // Instrucciones
+// Inst -> param1 = direccion logica y param2 = datos string 
 void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
-    // TODO
+    t_direccion_logica* direccion_logica = calcular_direccion(inst->param1, TAM_PAGINA);
+
+    int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
+    if(marco == -1) { //tlb miss
+        // mandar mmu que te traduzca y te devuelva la fisica (marco)
+        // enviar_direccion_logica_memoria(pid, direccion_logica)
+        // sem_wait()
+        // marco = respuesta_de_memoria;
+        // agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+    }
+
+    // posicion_cache = buscar_posicion_en_cache(pcb->pid, direccion_logica->nro_pag);
+    // if (posicion_cache == -1){ MISS
+    //  buscas la pagina a remplazar
+    //  envias a memoria el valor si fue modificado
+    //  esperas la respuesta de memoria por si salio todo bien
+    //  posicion_cache = agregar_pagina_cache
+    // }
+
+    // memoria[posicion_cache] = inst->param2
 }
 
+// Inst -> param1 = direccion logica y param2 = tamanio de lo que se quiere leer
 void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
-    // TODO
+    t_direccion_logica* direccion_logica = calcular_direccion(inst->param1, TAM_PAGINA);
+
+    int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
+    if(marco == -1) { //tlb miss
+        // mandar mmu que te traduzca y te devuelva la fisica (marco)
+        // enviar_direccion_logica_memoria(pid, direccion_logica)
+        // sem_wait()
+        // marco = respuesta_de_memoria;
+        // agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+    }
+
+    // posicion_cache = buscar_posicion_en_cache(pcb->pid, direccion_logica->nro_pag);
+    // if (posicion_cache == -1){ MISS
+    //  buscas la pagina a remplazar
+    //  envias a memoria el valor si fue modificado
+    //  esperas la respuesta de memoria por si salio todo bien
+    //  posicion_cache = agregar_pagina_cache
+    // }
+
+    // return memoria[posicion_cache]
 }
+
+t_direccion_logica* calcular_direccion_logica(char* dir_logica) {
+    int direccion_logica = atoi(dir_logica);
+    t_direccion_logica* dir = malloc(sizeof(t_direccion_logica));
+    
+    dir->nro_pag = (uint32_t) floor(direccion_logica / TAM_PAGINA);
+    dir->desplazamiento = (uint32_t) direccion_logica % TAM_PAGINA;
+
+    dir->entradas_por_nivel = malloc(sizeof(uint32_t) * CANT_NIVELES);
+
+    for (int i = 0; i < CANT_NIVELES; i++) {
+        int divisor = ENTRADAS_POR_TABLA ^ (ENTRADAS_POR_TABLA - i);
+        dir->entradas_por_nivel[i] = (dir->nro_pag / divisor) % ENTRADAS_POR_TABLA;
+    }
+
+    return dir;
+}
+
 
 void inst_goto(t_pcb_cpu* pcb, t_instruccion* inst) {
     int nuevo_pc = atoi(inst->param1);

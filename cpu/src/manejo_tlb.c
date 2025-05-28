@@ -19,6 +19,7 @@ int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
             return entrada->marco;
         }
     }
+    
     log_info(LOGGER_CPU, "PID: %d - TLB MISS - Pagina: %d", pid, pagina);
     return -1;
 }
@@ -46,8 +47,11 @@ void agregar_a_tlb(uint32_t pid, uint32_t pagina, uint32_t marco) {
     int victima;
     if (strcmp(REEMPLAZO_TLB, "FIFO") == 0) {
         victima = obtener_indice_fifo();
-    } else {
+    } else if (strcmp(REEMPLAZO_TLB, "LRU") == 0) {
         victima = obtener_indice_lru();
+    } else {
+        log_error(LOGGER_CPU, "Tipo de reemplazo de TLB no soportado: %s", REEMPLAZO_TLB);
+        return;
     }
 
     t_entrada_tlb* nueva_entrada = malloc(sizeof(t_entrada_tlb));

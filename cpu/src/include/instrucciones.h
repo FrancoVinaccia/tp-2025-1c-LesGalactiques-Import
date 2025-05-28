@@ -4,6 +4,10 @@
 extern bool hay_syscall;
 extern bool hay_interrupcion;
 
+extern int TAM_PAGINA;
+extern int ENTRADAS_POR_TABLA;
+extern int CANT_NIVELES;
+
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu*);
 t_instruccion* fetch(uint32_t, int);
@@ -22,6 +26,7 @@ void io(t_pcb_cpu*, t_instruccion*);
 void init_proc(t_pcb_cpu*, t_instruccion*);
 void dump_memory(t_pcb_cpu*, t_instruccion*);
 void exit_proc(t_pcb_cpu*, t_instruccion*);
+t_direccion_logica* calcular_direccion(char*, int);
 
 // TODO
 

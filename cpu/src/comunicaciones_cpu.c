@@ -1,6 +1,23 @@
 #include "include/gestor.h"
 
 // RECIBIR PAQUETES
+void recibir_handshake_memoria(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+
+    void* stream = paquete->buffer->stream;
+    int desplazamiento = 0;
+
+    memcpy(&TAM_PAGINA, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(&ENTRADAS_POR_TABLA, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(&CANT_NIVELES, stream + desplazamiento, sizeof(int));
+
+    eliminar_paquete(paquete);
+}
+
 t_pcb_cpu* recibir_proceso(int socket) {
     t_paquete* paquete = recibir_paquete(socket);
     t_pcb_cpu* pcb_cpu = deserializar_proceso(paquete->buffer);

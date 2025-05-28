@@ -57,6 +57,26 @@ t_pedido_instruccion* deserializar_pedido_instruccion(t_buffer* buffer) {
     return pedido;
 }
 
+void enviar_handshake_memoria(int socket, op_code codigo) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+    paquete->buffer->size = sizeof(int) * 3;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &TAM_PAGINA, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &ENTRADAS_POR_TABLA, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &CANTIDAD_NIVELES, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MEMORIA, "Error al enviar el handshake de memoria");
+    }
+    eliminar_paquete(paquete);
+}
+
 void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     int tam_nom = strlen(inst->nombre) + 1;

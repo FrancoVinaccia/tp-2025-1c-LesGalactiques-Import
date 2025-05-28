@@ -62,13 +62,21 @@ typedef struct {
     // bool valida; 
 } t_entrada_tlb;
 
+typedef struct {
+    uint32_t nro_pag;
+    uint32_t* entradas_por_nivel;
+    uint32_t desplazamiento;
+} t_direccion_logica;
+
 // Manejo Cache
+extern t_list* cache;
+
 typedef struct {
     uint32_t pid;
     uint32_t nro_pag;
     char* contenido;
-    bool bit_modificado;
-    bool bit_leido;
+    int bit_modificado;
+    int bit_leido;
 } t_entrada_cache;
 
 void inicializar_config(char*);

@@ -147,7 +147,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case HANDSHAKE_CPU:
                 log_info(LOGGER_MEMORIA, "Hanshake Cpu recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
+                enviar_handshake_memoria(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
 
             // COMUNICACION KERNEL

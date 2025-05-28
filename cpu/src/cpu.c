@@ -216,7 +216,9 @@ void manejar_comu_memoria() {
 
         switch(cod) {
             case HANDSHAKE_MEMORIA:
+                recibir_handshake_memoria(socket_memoria);
                 log_info(LOGGER_CPU, "Hanshake Memoria recibido");
+                log_info(LOGGER_CPU, "TAM_PAGINA : %d, ENTRADAS_POR_TABLA : %d, CANT_NIVELES : %d", TAM_PAGINA, ENTRADAS_POR_TABLA, CANT_NIVELES);
                 break;
 
             case INSTRUCCION:
