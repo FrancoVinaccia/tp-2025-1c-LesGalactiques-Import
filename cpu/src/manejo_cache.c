@@ -40,7 +40,7 @@ void agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
                 return ;
             }
         }
-        cach_llena = true;
+        cache_llena = true;
     }
 
     int victima;
