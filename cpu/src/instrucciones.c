@@ -184,7 +184,7 @@ void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
 // Instrucciones
 // Inst -> param1 = direccion logica y param2 = datos string 
 void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
-    t_direccion_logica* direccion_logica = calcular_direccion(inst->param1, TAM_PAGINA);
+    t_direccion_logica* direccion_logica = calcular_direccion_logica(inst->param1);
 
     int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
     if(marco == -1) { //tlb miss
@@ -207,8 +207,10 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
 }
 
 // Inst -> param1 = direccion logica y param2 = tamanio de lo que se quiere leer
+// CUIDADO CON EL SEGUNDO PARAMETRO DEL READ SI TRATA DE LEER MAS CARACTERES
+// QUE LOS QUE LA PALABRA TIENE PORQUE AHI PUEDE SER QUE TENGA QUE LEER DE LA PROXIMA PAGINA
 void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
-    t_direccion_logica* direccion_logica = calcular_direccion(inst->param1, TAM_PAGINA);
+    t_direccion_logica* direccion_logica = calcular_direccion_logica(inst->param1);
 
     int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
     if(marco == -1) { //tlb miss
@@ -221,10 +223,9 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
 
     // posicion_cache = buscar_posicion_en_cache(pcb->pid, direccion_logica->nro_pag);
     // if (posicion_cache == -1){ MISS
-    //  buscas la pagina a remplazar
-    //  envias a memoria el valor si fue modificado
-    //  esperas la respuesta de memoria por si salio todo bien
-    //  posicion_cache = agregar_pagina_cache
+    //      preguntas a memoria por el contenido de esa pagina
+    //      sem_wait()
+    //      agregar_a_cache()
     // }
 
     // return memoria[posicion_cache]
@@ -234,7 +235,7 @@ t_direccion_logica* calcular_direccion_logica(char* dir_logica) {
     int direccion_logica = atoi(dir_logica);
     t_direccion_logica* dir = malloc(sizeof(t_direccion_logica));
     
-    dir->nro_pag = (uint32_t) floor(direccion_logica / TAM_PAGINA);
+    dir->nro_pag = (uint32_t) direccion_logica / TAM_PAGINA;
     dir->desplazamiento = (uint32_t) direccion_logica % TAM_PAGINA;
 
     dir->entradas_por_nivel = malloc(sizeof(uint32_t) * CANT_NIVELES);

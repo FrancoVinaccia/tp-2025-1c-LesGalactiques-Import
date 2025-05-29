@@ -26,8 +26,6 @@ void io(t_pcb_cpu*, t_instruccion*);
 void init_proc(t_pcb_cpu*, t_instruccion*);
 void dump_memory(t_pcb_cpu*, t_instruccion*);
 void exit_proc(t_pcb_cpu*, t_instruccion*);
-t_direccion_logica* calcular_direccion(char*, int);
-
-// TODO
+t_direccion_logica* calcular_direccion_logica(char*);
 
 #endif //INSTRUCCIONES_H_

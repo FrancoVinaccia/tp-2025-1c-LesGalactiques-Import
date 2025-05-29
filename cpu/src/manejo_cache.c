@@ -25,7 +25,7 @@ int buscar_en_cache(uint32_t pid, uint32_t pagina) {
     return -1;
 }
 
-void agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
+int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
     if(!cache_llena) {
         for (int i = 0; i < ENTRADAS_CACHE; i++) {
             t_entrada_cache* entrada = list_get(cache, i);
@@ -37,7 +37,7 @@ void agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
                 nueva->bit_modificado = 0; // Inicialmente no modificado
                 nueva->bit_uso = 1; // Inicialmente en 1
                 list_replace_and_destroy_element(cache, i, nueva, free);
-                return ;
+                return i;
             }
         }
         cache_llena = true;
@@ -50,8 +50,21 @@ void agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
         victima = obtener_indice_clock_m();
     } else {
         log_error(LOGGER_CPU, "Tipo de reemplazo de PAGINA CACHE no soportado: %s", REEMPLAZO_CACHE);
-        return;
+        return -1;
     }
+
+    t_entrada_cache* nueva = malloc(sizeof(t_entrada_cache));
+    nueva->pid = pid;
+    nueva->nro_pag = pagina;
+    nueva->contenido = strdup(contenido);
+    nueva->bit_modificado = 0; // Inicialmente no modificado
+    nueva->bit_uso = 1; // Inicialmente en 1
+
+    t_entrada_cache* vieja = list_get(cache, victima);
+    enviar_tlb_memoria(vieja);
+    free(vieja->contenido); 
+
+    list_replace_and_destroy_element(cache, victima, nueva, free);
 
     return victima;
 }
@@ -75,8 +88,7 @@ int obtener_indice_clock(){
 }
 
 int obtener_indice_clock_m(){
-    bool primera_vuelta = true;
-    bool termino_segunda_vuelta = false;
+    int nro_vuelta = 1;
     int posicion_inical = posicion_clock;
     while(true) {
         if(posicion_clock == ENTRADAS_CACHE) {
@@ -84,7 +96,7 @@ int obtener_indice_clock_m(){
         }
 
         t_entrada_cache* entrada = list_get(cache, posicion_clock);
-        if(primera_vuelta) {
+        if(nro_vuelta == 1) {
             if (entrada->bit_uso == 0 && entrada->bit_modificado == 0) {
                 log_info(LOGGER_CPU, "Reemplazando entrada en cache en posicion: %d", posicion_clock);
                 return posicion_clock;
@@ -101,9 +113,12 @@ int obtener_indice_clock_m(){
         
         posicion_clock += 1;
 
-        if(posicion_clock == posicion_inical && primera_vuelta) {
-            primera_vuelta = false;
-            termino_segunda_vuelta = true;
+        if(posicion_clock == posicion_inical) {
+            if(nro_vuelta == 1) {
+                nro_vuelta += 1;
+            } else if(nro_vuelta == 2) {
+                nro_vuelta = 1;
+            }
         }
     }
 }

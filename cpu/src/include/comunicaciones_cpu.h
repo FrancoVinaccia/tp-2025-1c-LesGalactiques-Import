@@ -16,5 +16,6 @@ void enviar_syscall_dump_kernel(int, t_pcb_cpu*);
 void enviar_syscall_exit_kernel(int, t_pcb_cpu*);
 void devolver_control_a_kernel(t_pcb_cpu*);
 void recibir_handshake_memoria(int);
+void enviar_tlb_memoria(t_entrada_cache*);
 
 #endif //COMUNICACIONES_H_

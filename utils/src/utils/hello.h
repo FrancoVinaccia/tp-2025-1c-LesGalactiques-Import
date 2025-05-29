@@ -63,7 +63,8 @@ typedef enum {
     DEVOLVER_CONTROL_KERNEL,
     PROCESO_SUS_BLOCKED,
     INT_DESALOJO,
-    RTA_DESALOJO
+    RTA_DESALOJO,
+    TLB_A_ACTUALIZAR
 } op_code;
 
 typedef enum {

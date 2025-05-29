@@ -224,3 +224,12 @@ void devolver_control_a_kernel(t_pcb_cpu* pcb) {
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_tlb_memoria(t_entrada_cache* entrada_cache) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(TLB_A_ACTUALIZAR);
+    
+    if (enviar_paquete(paquete, socket_memoria) == -1) {
+        log_error(LOGGER_CPU, "Error al enviar la entrada de TLB a memoria");
+    }
+    eliminar_paquete(paquete);
+}
