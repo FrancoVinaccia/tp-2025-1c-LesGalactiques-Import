@@ -76,7 +76,7 @@ typedef struct {
     uint32_t nro_pag;
     char* contenido;
     int bit_modificado;
-    int bit_leido;
+    int bit_uso;
 } t_entrada_cache;
 
 void inicializar_config(char*);
