@@ -76,6 +76,33 @@ t_instruccion* deserializar_instruccion(t_buffer* buffer) {
     return inst;
 }
 
+uint32_t recibir_marco(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    void* stream = paquete->buffer->stream;
+    uint32_t marco;
+
+    memcpy(&marco, stream, sizeof(uint32_t));
+
+    eliminar_paquete(paquete);
+    return marco;
+}
+
+char* recibir_contenido(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    void* stream = paquete->buffer->stream;
+    int desplazamiento = 0;
+
+    int tam_contenido;
+    memcpy(&tam_contenido, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    char* contenido = malloc(tam_contenido);
+    memcpy(contenido, stream + desplazamiento, tam_contenido);
+
+    eliminar_paquete(paquete);
+    return contenido;
+}
+
 // ENVIO DE PAQUETES
 void enviar_handshake_cpu(int socket, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
@@ -225,8 +252,70 @@ void devolver_control_a_kernel(t_pcb_cpu* pcb) {
     eliminar_paquete(paquete);
 }
 
+void pedir_marco(uint32_t pid, t_direccion_logica* dire) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SOLICITUD_MARCO);
+
+    uint32_t tam_entradas = sizeof(uint32_t) * CANT_NIVELES; 
+
+    paquete->buffer->size = sizeof(uint32_t) * 3 + tam_entradas;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &dire->nro_pag, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    for(int i = 0; i < CANT_NIVELES; i++) {
+        memcpy(paquete->buffer->stream + desplazamiento, &dire->entradas_por_nivel[i], sizeof(uint32_t));
+        desplazamiento += sizeof(uint32_t);
+    }
+
+    memcpy(paquete->buffer->stream + desplazamiento, &dire->desplazamiento, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket_memoria) == -1) {
+        log_error(LOGGER_CPU, "Error al enviar el pedido de marco a memoria");
+    }
+    eliminar_paquete(paquete);
+}
+
+void pedir_contenido(uint32_t pid, uint32_t pagina) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(SOLICITUD_CONTENIDO);
+
+    paquete->buffer->size = sizeof(uint32_t) * 2;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pagina, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket_memoria) == -1) {
+        log_error(LOGGER_CPU, "Error al enviar el pedido de contenido a memoria");
+    }
+    eliminar_paquete(paquete);
+}
+
 void enviar_tlb_memoria(t_entrada_cache* entrada_cache) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(TLB_A_ACTUALIZAR);
+    
+    int tam_contenido = strlen(entrada_cache->contenido) + 1;
+    paquete->buffer->size = sizeof(uint32_t) * 2 + sizeof(int) + tam_contenido;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &entrada_cache->pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &entrada_cache->nro_pag, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_contenido, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, entrada_cache->contenido, tam_contenido);
     
     if (enviar_paquete(paquete, socket_memoria) == -1) {
         log_error(LOGGER_CPU, "Error al enviar la entrada de TLB a memoria");

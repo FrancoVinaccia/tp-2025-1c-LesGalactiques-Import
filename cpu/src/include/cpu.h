@@ -30,6 +30,8 @@ extern pthread_mutex_t mutex_respuesta;
 extern pthread_mutex_t mutex_interrupcion;
 
 extern sem_t sem_instruccion;
+extern sem_t sem_marco;
+extern sem_t sem_contenido;
 
 typedef struct {
     uint32_t pid;
@@ -52,6 +54,7 @@ extern uint32_t pid_ejecutando;
 
 // Manejo TLB
 extern t_list* tlb;
+extern uint32_t marco_recibido;
 
 typedef struct {
     uint32_t pid;
@@ -70,6 +73,7 @@ typedef struct {
 
 // Manejo Cache
 extern t_list* cache;
+extern char* contenido_recibido;
 
 typedef struct {
     uint32_t pid;

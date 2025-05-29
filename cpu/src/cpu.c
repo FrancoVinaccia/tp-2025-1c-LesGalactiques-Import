@@ -24,6 +24,8 @@ int socket_interrupt_kernel;
 int socket_memoria;
 
 sem_t sem_instruccion;
+sem_t sem_marco;
+sem_t sem_contenido;
 
 pthread_mutex_t mutex_syscall;
 pthread_mutex_t mutex_respuesta;
@@ -36,6 +38,9 @@ char* nombre_cpu;
 bool cpu_terminada = false;
 
 uint32_t pid_ejecutando = UINT32_MAX;
+
+uint32_t marco_recibido;
+char* contenido_recibido;
 
 int main(int argc, char* argv[]) {
 
@@ -81,6 +86,8 @@ void inicializar_config(char* arg) {
 
 void iniciar_cpu() {
     sem_init(&sem_instruccion, 0, 0);
+    sem_init(&sem_marco, 0, 0);
+    sem_init(&sem_contenido, 0, 0);
 
     pthread_mutex_init(&mutex_syscall, NULL);
     pthread_mutex_init(&mutex_respuesta, NULL);
@@ -230,6 +237,21 @@ void manejar_comu_memoria() {
 
                 sem_post(&sem_instruccion);
 
+                break;
+
+            case RTA_MARCO:
+                uint32_t marco = recibir_marco(socket_memoria);
+                marco_recibido = marco;
+                log_info(LOGGER_CPU, "Marco recibido: %d", marco);
+                sem_post(&sem_marco);
+                break;
+
+            case RTA_CONTENIDO:
+                char* contenido = recibir_contenido(socket_memoria);
+                contenido_recibido = strdup(contenido); ;
+                log_info(LOGGER_CPU, "Contenido recibido: %s", contenido);
+                sem_post(&sem_contenido);
+                free(contenido);
                 break;
 
             default:

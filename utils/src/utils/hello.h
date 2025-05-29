@@ -64,7 +64,11 @@ typedef enum {
     PROCESO_SUS_BLOCKED,
     INT_DESALOJO,
     RTA_DESALOJO,
-    TLB_A_ACTUALIZAR
+    SOLICITUD_MARCO,
+    SOLICITUD_CONTENIDO,
+    TLB_A_ACTUALIZAR,
+    RTA_MARCO,
+    RTA_CONTENIDO
 } op_code;
 
 typedef enum {
