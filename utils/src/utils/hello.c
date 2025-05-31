@@ -238,6 +238,8 @@ int recibir_entero(int socket) {
 	return entero;
 }
 
+
+
 uint32_t recibir_pid(int socket) {
 	t_paquete* paquete = recibir_paquete(socket);
 	uint32_t entero;

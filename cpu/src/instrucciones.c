@@ -180,7 +180,6 @@ void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
     pcb->pc++;
 }
 
-// TODO:
 // Instrucciones
 // Inst -> param1 = direccion logica y param2 = datos string 
 void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {

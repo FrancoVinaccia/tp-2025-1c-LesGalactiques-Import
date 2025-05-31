@@ -169,6 +169,15 @@ void manejar_comu_dispatch() {
                 pid_ejecutando = UINT32_MAX;         
                 break;
 
+            case LIMPIAR_PROCESO:
+                uint32_t pid = recibir_pid(socket_dispatch_kernel);
+
+                limpiar_entradas_tlb_por_pid(pid);
+                limpiar_entradas_cache_por_pid(pid);
+                
+                log_info(LOGGER_CPU, "Proceso %d finalizado", pid);
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
@@ -271,6 +280,12 @@ void destruir_semaforos_y_mutexs() {
 }
 
 void terminar_cpu() {
+    limpiar_tlb();
+    log_info(LOGGER_CPU, "Se limpio la tlb");
+
+    limpiar_cache();
+    log_info(LOGGER_CPU, "Se limpio el cache");
+    
     close(socket_dispatch_kernel);
     close(socket_interrupt_kernel);
     close(socket_memoria);

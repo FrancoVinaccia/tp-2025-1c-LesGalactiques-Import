@@ -11,7 +11,6 @@ extern int CANT_NIVELES;
 // Ciclo de Instruccion
 void ejecutar_ciclo_instruccion(t_pcb_cpu*);
 t_instruccion* fetch(uint32_t, int);
-// TODO
 void execute(int socket, t_instruccion*, t_pcb_cpu*);
 instrucciones string_to_enum(char*);
 bool check_interrupt(t_pcb_cpu*, t_instruccion*);

@@ -351,7 +351,6 @@ void* procesar_conexion_dispatch(void* void_args) {
                 break;  
             
             // SYSCALLS
-            // TODO: MARCAR CPU COMO LIBRE
             case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
                 eliminar_pcb_lista(cola_exec, init->pid);
@@ -407,6 +406,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
+            // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
                 eliminar_pcb_lista(cola_exec, pid_exit);

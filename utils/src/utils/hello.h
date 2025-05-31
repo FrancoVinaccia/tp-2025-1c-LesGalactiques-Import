@@ -68,7 +68,8 @@ typedef enum {
     SOLICITUD_CONTENIDO,
     TLB_A_ACTUALIZAR,
     RTA_MARCO,
-    RTA_CONTENIDO
+    RTA_CONTENIDO,
+    LIMPIAR_PROCESO
 } op_code;
 
 typedef enum {
@@ -120,6 +121,6 @@ int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
 uint32_t recibir_pid(int);
 void enviar_respuesta(int, t_log*, op_code, int);
-
+void enviar_limpieza_proceso(int, uint32_t);
 
 #endif //UTILS_HELLO_H_

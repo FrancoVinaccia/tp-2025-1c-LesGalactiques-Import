@@ -12,6 +12,8 @@ void inicializar_cache() {
 }
 
 int buscar_en_cache(uint32_t pid, uint32_t pagina) {
+    usleep(RETARDO_CACHE * 1000);
+
     for (int i = 0; i < ENTRADAS_CACHE; i++) {
         t_entrada_cache* entrada = list_get(cache , i);
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
@@ -27,6 +29,7 @@ int buscar_en_cache(uint32_t pid, uint32_t pagina) {
 
 int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
     if(!cache_llena) {
+        usleep(RETARDO_CACHE * 1000);
         for (int i = 0; i < ENTRADAS_CACHE; i++) {
             t_entrada_cache* entrada = list_get(cache, i);
             if (entrada == NULL) {
@@ -45,8 +48,10 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
 
     int victima;
     if (strcmp(REEMPLAZO_CACHE, "CLOCK") == 0) {
+        usleep(RETARDO_CACHE * 1000);
         victima = obtener_indice_clock();
     } else if (strcmp(REEMPLAZO_CACHE, "CLOCK-M") == 0) {
+        usleep(RETARDO_CACHE * 1000);
         victima = obtener_indice_clock_m();
     } else {
         log_error(LOGGER_CPU, "Tipo de reemplazo de PAGINA CACHE no soportado: %s", REEMPLAZO_CACHE);
@@ -123,6 +128,28 @@ int obtener_indice_clock_m(){
     }
 }
 
+void limpiar_entradas_cache_por_pid(uint32_t pid) {
+    usleep(RETARDO_CACHE * 1000);
+    int contador = 0;
+    for(int i=0; i < list_size(cache); i++) {
+        t_entrada_cache* ent = list_get(cache, i);
+        if(ent->pid == pid) {
+            enviar_tlb_memoria(ent);
+            free(ent->contenido);
+            list_replace_and_destroy_element(cache, i, NULL, free);
+            contador ++;
+            if cache_llena ? cache_llena = false;
+        }
+    }
+
+    log_info(LOGGER_CPU, "Se limpiaron %d entradas", contador);
+}
+
 void limpiar_cache(){
-    list_destroy_and_destroy_elements(cache,free);
+    for(int i=0; i < list_size(cache); i++) {
+        t_entrada_cache* ent = list_get(cache, i);
+        free(ent->contenido);
+        free(ent);
+    }
+    list_destroy(cache);
 }
