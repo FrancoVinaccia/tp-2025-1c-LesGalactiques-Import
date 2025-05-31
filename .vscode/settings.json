@@ -6,6 +6,7 @@
         "dirent.h": "c",
         "gestor.h": "c",
         "netdb.h": "c",
-        "list.h": "c"
+        "list.h": "c",
+        "comunicaciones_memoria.h": "c"
     }
 }

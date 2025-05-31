@@ -15,6 +15,8 @@ char* PUERTO_ESCUCHA_INTERRUPT;
 char* PUERTO_ESCUCHA_IO;
 char* ALGORITMO_PLANIFICACION;
 char* ALGORITMO_COLA_NEW;
+int ALFA;
+int ESTIMACION_INICIAL;
 int TIEMPO_SUSPENSION;
 char* LOG_LEVEL;
 char* IP_KERNEL;
@@ -27,15 +29,54 @@ int socket_server_dispatch;
 int socket_server_interrupt;
 int socket_server_io;
 
+t_list* lista_cpus;
+t_list* lista_procesos;
+t_list* lista_ios;
+
+sem_t sem_io;
+sem_t sem_cpu;
 sem_t sem_respuesta_io;
+sem_t sem_handshake_cpu;
+sem_t sem_espacio_memoria;
+sem_t sem_liberar_espacio;
+sem_t sem_dump_memory;
+sem_t sem_sus_blocked;
+sem_t sem_interrupcion;
+
+pthread_mutex_t mutex_mensaje;
+
+t_cpus* cpu_actual;
+int rta_proceso_memoria;
+int rta_liberar_espacio;
+int rta_dump_memory;
+bool esperando_fin_io = false;
+int rta_interrupcion;
+
+bool kernel_terminado = false;
 
 int main(int argc, char* argv[]){
 
+    if(argc != 3) {
+        printf("Uso: %s [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
+        return -1;
+    }
+
+    int tamanio_proceso = atoi(argv[2]);
+    
     inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
     iniciar_conexiones();
     iniciar_kernel();
+
+    sem_wait(&sem_cpu);
+
+    t_pcb_kernel* pcb = crear_proceso(argv[1], tamanio_proceso);
+    if(inicializar_proceso(pcb) == 0) {
+        log_error(LOGGER_KERNEL, "ERROR al asignar el espacio de memoria inicial");
+        return -1;
+    }
+    intentar_mover_a_execute();
 
     pthread_exit(NULL);
 
@@ -56,12 +97,45 @@ void inicializar_config(char* arg){
     PUERTO_ESCUCHA_DISPATCH = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_DISPATCH");
     PUERTO_ESCUCHA_INTERRUPT = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_INTERRUPT");
     PUERTO_ESCUCHA_IO = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_IO");
-    ALGORITMO_PLANIFICACION = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_PLANIFICACION");
-    ALGORITMO_COLA_NEW = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_COLA_NEW");
+    ALGORITMO_PLANIFICACION = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_CORTO_PLAZO");
+    ALGORITMO_COLA_NEW = config_get_string_value(CONFIG_KERNEL, "ALGORITMO_INGRESO_A_READY");
+    ALFA = config_get_int_value(CONFIG_KERNEL, "ALFA");
+    ESTIMACION_INICIAL = config_get_int_value(CONFIG_KERNEL, "ESTIMACION_INICIAL");
     TIEMPO_SUSPENSION = config_get_int_value(CONFIG_KERNEL,"TIEMPO_SUSPENSION");
     LOG_LEVEL = config_get_string_value(CONFIG_KERNEL, "LOG_LEVEL");
 
     IP_KERNEL = config_get_string_value(CONFIG_KERNEL, "IP_KERNEL");
+}
+
+void iniciar_kernel() {
+    sem_init(&sem_io, 0, 0);
+    sem_init(&sem_cpu, 0, 0);
+    sem_init(&sem_respuesta_io, 0, 0);
+    sem_init(&sem_handshake_cpu, 0, 0);
+    sem_init(&sem_espacio_memoria, 0, 0);
+    sem_init(&sem_liberar_espacio, 0, 0);
+    sem_init(&sem_dump_memory, 0, 0);
+    sem_init(&sem_interrupcion, 0, 0);
+
+    lista_cpus = list_create();
+    lista_procesos = list_create();
+    lista_ios = list_create();
+    cola_new = list_create();
+    cola_exec = list_create();
+    cola_ready = list_create();
+    cola_blocked = list_create();
+    cola_sus_blocked = list_create();
+    cola_sus_ready = list_create();
+
+    pthread_mutex_init(&mutex_cola_blocked, NULL);
+    pthread_mutex_init(&mutex_cola_new, NULL);
+    pthread_mutex_init(&mutex_cola_exec, NULL);
+    pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_lista_proceso, NULL);
+    pthread_mutex_init(&mutex_lista_cpus, NULL);
+    pthread_mutex_init(&mutex_mensaje, NULL);
+    pthread_mutex_init(&mutex_pid, NULL);
+    pthread_mutex_init(&mutex_cola_sus_ready, NULL);
 }
 
 void iniciar_conexiones() {
@@ -111,10 +185,6 @@ void iniciar_conexiones() {
     pthread_detach(hilo_server_io);
 }
 
-void iniciar_kernel() {
-    sem_init(&sem_respuesta_io, 0, 0);
-}
-
 void* manejar_comunicaciones_memoria() {
     manejar_comu_memoria();
     return NULL; 
@@ -122,28 +192,22 @@ void* manejar_comunicaciones_memoria() {
 
 void* escuchar_dispatch() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_dispatch ha iniciado");
-    while(server_escuchar("KERNEL_DISPATCH", socket_server_dispatch)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_dispatch termino inesperadamente.");
+    server_escuchar("KERNEL_DISPATCH", socket_server_dispatch);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_dispatch termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_interrupt() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_interrupt ha iniciado");
-    while(server_escuchar("KERNEL_INTERRUPT", socket_server_interrupt)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_interrupt termino inesperadamente.");
+    server_escuchar("KERNEL_INTERRUPT", socket_server_interrupt);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_interrupt termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_io() {
     log_info(LOGGER_KERNEL, "El hilo de escuchar_interrupt ha iniciado");
-    while(server_escuchar("KERNEL_IO", socket_server_io)) {
-        log_info(LOGGER_KERNEL, "Conexion procesada.");
-    }
-    log_warning(LOGGER_KERNEL, "El servidor de kernel_io termino inesperadamente.");
+    server_escuchar("KERNEL_IO", socket_server_io);
+    if(!kernel_terminado) log_warning(LOGGER_KERNEL, "El servidor de kernel_io termino inesperadamente.");
     return NULL;
 }
 
@@ -151,7 +215,7 @@ void* escuchar_io() {
 
 // PROBABLEMENTE HAYA PASARLE EL HILO DEL SERVIDOR (DISP, INTRR O IO) A ESTA FUNCION
 int server_escuchar(char *server_name, int server_socket) {
-    while (1) {
+    while (!kernel_terminado) {
         int cliente_socket = esperar_cliente(server_socket, LOGGER_KERNEL);
 
         if (cliente_socket == -1) {
@@ -159,12 +223,16 @@ int server_escuchar(char *server_name, int server_socket) {
             continue;
         }
 
+        void* funcion;
         if(server_socket == socket_server_dispatch) {
-            socket_dispatch = cliente_socket; 
+            socket_dispatch = cliente_socket;
+            funcion = procesar_conexion_dispatch;
         } else if(server_socket == socket_server_interrupt) {
             socket_interrupt = cliente_socket;
+            funcion = procesar_conexion_interrupt;
         } else if(server_socket == socket_server_io) {
             socket_io = cliente_socket;
+            funcion = procesar_conexion_io;
         } else{
             log_error(LOGGER_KERNEL, "SOCKET DESCONOCIDO");
         }
@@ -181,9 +249,9 @@ int server_escuchar(char *server_name, int server_socket) {
         args->fd = cliente_socket;
         args->server_name = strdup(server_name);
 
-        if (pthread_create(&hilo_cliente, NULL, procesar_conexion_kernel, (void*)args) != 0) {
+        if (pthread_create(&hilo_cliente, NULL, funcion, (void*)args) != 0) {
             log_error(LOGGER_KERNEL, "[%s] Error al crear hilo para cliente.", server_name);
-            
+            free(args->server_name);
             free(args);
             close(cliente_socket);
             continue;
@@ -200,6 +268,7 @@ void manejar_comu_memoria() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_error(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -208,139 +277,401 @@ void manejar_comu_memoria() {
             case HANDSHAKE_MEMORIA:
                 log_info(LOGGER_KERNEL, "Handshake Memoria recibido");
                 break;
+
+            case RESPUESTA_PROCESO:
+                int rta_p = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                rta_proceso_memoria = rta_p;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_espacio_memoria);
+
+                break;
+
+            case RESPUESTA_LIBERAR_ESPACIO:
+                int rta_liberar = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                rta_liberar_espacio = rta_liberar;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_liberar_espacio);
+
+                break;
+
+            case RESPUESTA_DUMP_MEMORY:
+                int rta_dump = recibir_entero(socket_memoria);
+
+                pthread_mutex_lock(&mutex_mensaje);
+                rta_dump_memory = rta_dump;
+                pthread_mutex_unlock(&mutex_mensaje);
+
+                sem_post(&sem_dump_memory);
+
+                break;
+        
             default:
                 log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
     }
 }
 
-void* procesar_conexion_kernel(void* void_args) {
+void* procesar_conexion_dispatch(void* void_args) {
     t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
     int socket_cliente = args->fd;
+    free(args->server_name);
     free(args);
-    crear_hilo_para_respuesta(socket_cliente);
 
     op_code cod;
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
+            break;
+        }
+
+        switch(cod) {
+
+            case HANDSHAKE_DISPATCH:
+                char* nombre_cpu = recibir_nombre(socket_cliente);
+
+                t_cpus* cpu_d = malloc(sizeof(t_cpus));
+                cpu_d->nombre = strdup(nombre_cpu);
+                cpu_d->socket_cpu_dispatch = socket_cliente;
+                cpu_d->esta_ocupada = false;
+                cpu_actual = cpu_d;
+
+                free(nombre_cpu);
+                sem_post(&sem_handshake_cpu);
+                break;  
+            
+            // SYSCALLS
+            case SYSCALL_INIT_PROC:
+                t_init_proc* init = recibir_init_proc(socket_cliente);
+                eliminar_pcb_lista(cola_exec, init->pid);
+
+                t_pcb_kernel* pcb = obtener_proceso(init->pid);
+                pcb->pc = init->pc;
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall init_proc");
+
+                init_proc(init->path, init->tamanio);
+                free(init->path);
+                free(init);
+
+                sale_del_estado(pcb, EXEC);
+                resetear_estimaciones(pcb);
+                mover_a_ready(pcb);
+                
+                marcar_cpu_libre(socket_cliente);
+                intentar_mover_a_execute();
+                break;
+
+            case SYSCALL_IO:
+                t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                eliminar_pcb_lista(cola_exec, io->pid);
+
+                t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
+                pcb_io->pc = io->pc;
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
+
+                resetear_estimaciones(pcb_io);
+                syscall_io(io);
+
+                marcar_cpu_libre(socket_cliente);
+                intentar_mover_a_execute();
+                break;
+
+            case SYSCALL_MEMORY_DUMP:
+                t_memory_dump* memory_dump = recibir_memory_dump(socket_cliente);
+                eliminar_pcb_lista(cola_exec, memory_dump->pid);
+
+                t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
+                pcb_dump->pc = memory_dump->pc;
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall memory_dump");
+
+                resetear_estimaciones(pcb_dump);
+                dump_memory(pcb_dump);
+
+                free(memory_dump);
+
+                marcar_cpu_libre(socket_cliente);
+                intentar_mover_a_execute();
+                break;
+
+            // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
+            case SYSCALL_EXIT_PROC:
+                uint32_t pid_exit = recibir_pid(socket_cliente);
+                eliminar_pcb_lista(cola_exec, pid_exit);
+
+                log_info(LOGGER_KERNEL, "Se ejecuta la syscall exit_proc");
+
+                marcar_cpu_libre(socket_cliente);
+                exit_proc(pid_exit);
+
+                break;
+
+            default:
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_DISPATCH: %d", cod);
+                break;
+        }
+
+        if(kernel_terminado) break;
+    }
+    return NULL;
+}
+
+void* procesar_conexion_interrupt(void* void_args) {
+    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
+    int socket_cliente = args->fd;
+    free(args->server_name);
+    free(args);
+
+    op_code cod;
+    while(1) {
+        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
+            log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch (cod) {
+            case HANDSHAKE_INTERRUPT:
+                sem_wait(&sem_handshake_cpu);
+                t_cpus* cpu_i = cpu_actual;                
+                
+                cpu_i->socket_cpu_interrupt = socket_cliente;
+                cpu_actual = NULL;
+                list_add(lista_cpus, cpu_i);
+
+                log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
+
+                if(list_size(lista_cpus) == 1) {
+                    sem_post(&sem_cpu);
+                }
+                break;        
+
+            case DEVOLVER_CONTROL_KERNEL:
+                
+                break;
+
+            case RTA_DESALOJO:
+                int rta = recibir_entero(socket_cliente);
+
+                rta_interrupcion = rta;
+
+                sem_post(&sem_interrupcion);
+                break;
+
+            default:
+                // Interrupt recibe codigos rarisimos
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
+                break;
+        }
+
+        if(kernel_terminado) break;
+
+    }
+    return NULL;
+}
+
+void* procesar_conexion_io(void* void_args) {
+    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
+    int socket_cliente = args->fd;
+    free(args->server_name);
+    free(args);
+
+    op_code cod;
+    while(1) {
+        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            if(kernel_terminado) break;
+            log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
 
         switch(cod) {
             case HANDSHAKE_IO:            
-                char* nombre_io = recibir_nombre_io(socket_cliente);
-                
-                log_info(LOGGER_KERNEL, "Handshake IO %s recibido", nombre_io);
-                
-                // t_pcb_kernel* pcb1 = malloc(sizeof(t_pcb_kernel));
-                // pcb1->pid = 0;
+                char* nombre_io = recibir_nombre(socket_cliente);
 
-                enviar_peticion_io(socket_cliente, PETICION_IO, pcb1, 20000);
+                // TENER EN CUENTA TEMA DE QUE SE CREEN 2 IOS CON MISMO NOMBRE
+                t_io* io_nueva = malloc(sizeof(t_io));
+                io_nueva->nombre = strdup(nombre_io);
+                io_nueva->esta_ocupada = false;
+                io_nueva->bloqueados = list_create();
+                io_nueva->socket = socket_cliente;
 
-                sem_wait(&sem_respuesta_io);
-
-                // usleep(5000000);
-
-                // t_pcb_kernel* pcb2 = malloc(sizeof(t_pcb_kernel));
-                // pcb2->pid = 1;
-                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
-
-                // sem_wait(&sem_respuesta_io);
-
+                list_add(lista_ios, io_nueva);
+               
+                log_info(LOGGER_KERNEL, "Handshake IO '%s' recibido", nombre_io);
+                free(nombre_io);
                 break;
 
             case FIN_IO:
-                uint32_t pid = recibir_pid(socket_cliente);
+                t_proceso_levantado* pcb_levantado = recibir_proceso_levantado(socket_cliente);
 
-                log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
+                t_io* io = obtener_io(pcb_levantado->nombre_io);
 
-                // enviar_peticion_io(socket_cliente, PETICION_IO, pcb2, 15000);
+                //bool ocurrio_srt = 
+                manejar_fin_io(pcb_levantado->pid, io);
 
-                break;
+                free(pcb_levantado->nombre_io);
+                free(pcb_levantado);
 
-            case HANDSHAKE_INTERRUPT:
-                log_info(LOGGER_KERNEL, "Handshake INTERRUPT recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
-                break;
+                //if(!ocurrio_srt) {
+                    intentar_mover_a_execute();
+                //}
 
-            case HANDSHAKE_DISPATCH:
-                log_info(LOGGER_KERNEL, "Handshake DISPATCH recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_KERNEL);
                 break;
 
             default:
-                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Servidor): %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_IO: %d", cod);
                 break;
         }
+
+        if(kernel_terminado) break;
+
     }
     return NULL;
 }
 
-void crear_hilo_para_respuesta(int cliente_socket) {
-    pthread_t hilo_respuesta;
-
-    t_procesar_conexion_args *args = malloc(sizeof(t_procesar_conexion_args));
-        if (!args) {
-            log_error(LOGGER_KERNEL, "Error al asignar memoria para las respuestas.");
-            close(cliente_socket);
-            return;
-        }
-
-        args->log = LOGGER_KERNEL;
-        args->fd = cliente_socket;
-
-        if (pthread_create(&hilo_respuesta, NULL, procesar_mensajes_respuestas, (void*)args) != 0) {
-            log_error(LOGGER_KERNEL, "Error al crear hilo para cliente.");
-            
-            free(args);
-            close(cliente_socket);
-            return;
-        }
-
-        pthread_detach(hilo_respuesta);
-}
-
-void* procesar_mensajes_respuestas(void* void_args) {
-    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
-    int socket_cliente = args->fd;
-    free(args);
-
-    op_code cod;
-    while(1) {
-        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
-        if (bytes_recibidos != sizeof(op_code)) {
-            log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
-            break;
-        }
-
-        switch (cod) {
-
-            case RESPUESTA_IO:
-                int rta = recibir_entero(socket_cliente);
-
-                if(rta == 1) {
-                    // pasa el proceso a estado haciendo_io
-                    // ejecuta el proximo
-                    log_warning(LOGGER_KERNEL, "Se ejecuta el zzz");
-                } else if(rta == 0){
-                    // pone el proceso en blocked_por_io_ocupado
-                    // ejecuta el proximo
-                    log_warning(LOGGER_KERNEL, "Alguien mas esta haciendo el zzz");
-                }
-
-                sem_post(&sem_respuesta_io);
-
-                break;
-            
-            default:
-                log_warning(LOGGER_KERNEL, "Codigo de operacion desconocido (Respuesta): %d", cod);
-                break;
+void limpiar_proceso(t_pcb_kernel* pcb) {
+    eliminar_pcb_lista(lista_procesos, pcb->pid);
+    eliminar_pcb_lista(cola_new, pcb->pid);
+    eliminar_pcb_lista(cola_ready, pcb->pid);
+    eliminar_pcb_lista(cola_exec, pcb->pid);
+    eliminar_pcb_lista(cola_blocked, pcb->pid);
+    eliminar_pcb_lista(cola_sus_blocked, pcb->pid);
+    eliminar_pcb_lista(cola_sus_ready, pcb->pid);
+    
+    if(pcb->path) {
+        free(pcb->path);
+        pcb->path = NULL;
+    }
+    
+    if(pcb->metricas) {
+        for(int i=0; i < list_size(pcb->metricas); i++) {
+            t_metrica* met = list_get(pcb->metricas, i);
+            if(met) {
+                if(met->metrica_estado) free(met->metrica_estado);
+                if(met->metrica_tiempo) free(met->metrica_tiempo);
+                free(met);
             }
+        }
+        list_destroy(pcb->metricas);
+        pcb->metricas = NULL;
     }
-    return NULL;
+
+    free(pcb);
+}
+
+void enviar_desconexiones() {
+    enviar_desconexion(socket_memoria);
+
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpu = list_get(lista_cpus, i);
+        enviar_desconexion(cpu->socket_cpu_dispatch);
+    }
+
+    for(int i=0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        enviar_desconexion(io->socket);
+    }
+
+    log_info(LOGGER_KERNEL, "Se enviaron las desconexiones a los modulos");
+}
+
+void destruir_semaforos_y_mutexs() {
+    sem_destroy(&sem_io);
+    sem_destroy(&sem_cpu);
+    sem_destroy(&sem_respuesta_io);
+    sem_destroy(&sem_handshake_cpu);
+    sem_destroy(&sem_espacio_memoria);
+    sem_destroy(&sem_liberar_espacio);
+    sem_destroy(&sem_dump_memory);
+
+    pthread_mutex_destroy(&mutex_cola_blocked);
+    pthread_mutex_destroy(&mutex_cola_new);
+    pthread_mutex_destroy(&mutex_cola_exec);
+    pthread_mutex_destroy(&mutex_cola_ready);
+    pthread_mutex_destroy(&mutex_lista_proceso);
+    pthread_mutex_destroy(&mutex_lista_cpus);
+    pthread_mutex_destroy(&mutex_mensaje);
+    pthread_mutex_destroy(&mutex_pid);
+    pthread_mutex_destroy(&mutex_cola_sus_ready);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron los mutex y semaforos");
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        t_cpus* cpu = list_get(lista_cpus, i);
+        if(cpu->nombre) {
+            free(cpu->nombre);
+        }
+        close(cpu->socket_cpu_dispatch);
+        close(cpu->socket_cpu_interrupt);
+        free(cpu);
+    }
+    list_destroy(lista_cpus);
+
+    for(int i=0; i < list_size(lista_procesos); i++) {
+        t_pcb_kernel* pcb = list_get(lista_procesos, i);
+        limpiar_proceso(pcb);
+        i--;
+    }
+    list_destroy(lista_procesos);
+
+    for(int i=0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(io->nombre) {
+            free(io->nombre);
+        }
+        if(io->bloqueados) {
+            list_destroy(io->bloqueados);
+        }
+        close(io->socket);
+        free(io);
+    }
+    list_destroy(lista_ios);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron las listas");
+}
+
+void limpiar_y_destruir_colas() {
+    list_destroy(cola_new);
+    list_destroy(cola_ready);
+    list_destroy(cola_exec);
+    list_destroy(cola_blocked);
+    list_destroy(cola_sus_blocked);
+    list_destroy(cola_sus_ready);
+
+    log_info(LOGGER_KERNEL, "Se destruyeron las colas");
+}
+
+void terminar_kernel() {
+    kernel_terminado = true;
+
+    close(socket_server_dispatch);
+    close(socket_server_interrupt);
+    close(socket_server_io);
+
+    destruir_semaforos_y_mutexs();
+    limpiar_y_destruir_listas();
+    limpiar_y_destruir_colas();
+
+    config_destroy(CONFIG_KERNEL);
+    close(socket_memoria);
+    
+    log_warning(LOGGER_KERNEL, "Se destruyo el kernel");
+    log_destroy(LOGGER_KERNEL);
+    exit(EXIT_SUCCESS);
 }

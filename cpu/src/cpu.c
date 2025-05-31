@@ -18,20 +18,50 @@ int ENTRADAS_CACHE;
 char* REEMPLAZO_CACHE;
 int RETARDO_CACHE;
 char* LOG_LEVEL;
+
 int socket_dispatch_kernel;
 int socket_interrupt_kernel;
 int socket_memoria;
 
+sem_t sem_instruccion;
+sem_t sem_marco;
+sem_t sem_contenido;
+
+pthread_mutex_t mutex_syscall;
+pthread_mutex_t mutex_respuesta;
+pthread_mutex_t mutex_interrupcion;
+
+t_instruccion* inst_actual = NULL;
+
+char* nombre_cpu;
+
+bool cpu_terminada = false;
+
+uint32_t pid_ejecutando = UINT32_MAX;
+
+uint32_t marco_recibido;
+char* contenido_recibido;
+
 int main(int argc, char* argv[]) {
+
+    if(argc != 2) {
+        printf("Uso: %s [nombre_cpu] \n", argv[0]);
+        return -1;
+    }
+
+    nombre_cpu = argv[1];
+    
     inicializar_config("cpu");
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
     iniciar_conexiones();
+    iniciar_cpu();
 
     pthread_exit(NULL);
 
     return 0;
 }
+
 
 void inicializar_config(char* arg) {
     char config_path[256];
@@ -54,6 +84,16 @@ void inicializar_config(char* arg) {
 
 }
 
+void iniciar_cpu() {
+    sem_init(&sem_instruccion, 0, 0);
+    sem_init(&sem_marco, 0, 0);
+    sem_init(&sem_contenido, 0, 0);
+
+    pthread_mutex_init(&mutex_syscall, NULL);
+    pthread_mutex_init(&mutex_respuesta, NULL);
+    pthread_mutex_init(&mutex_interrupcion, NULL);
+}
+
 void iniciar_conexiones() {
     // Conexion de dispatch a kernel
     socket_dispatch_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL_DISPATCH);
@@ -61,7 +101,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de dispatch");
         return;
     }
-    enviar_handshake(socket_dispatch_kernel, HANDSHAKE_DISPATCH);
+    enviar_handshake_cpu(socket_dispatch_kernel, HANDSHAKE_DISPATCH);
 
     // Conexion de interrupt a kernel
     socket_interrupt_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
@@ -69,7 +109,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_CPU, "Error al conectar con el kernel en el puerto de interrupt");
         return;
     }
-    enviar_handshake(socket_interrupt_kernel, HANDSHAKE_INTERRUPT);
+    enviar_handshake_cpu(socket_interrupt_kernel, HANDSHAKE_INTERRUPT);
 
     // Conexion de memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
@@ -110,7 +150,8 @@ void manejar_comu_dispatch() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_dispatch_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            if(cpu_terminada) break;
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE DISPATCH");
             break;
         }
 
@@ -118,11 +159,31 @@ void manejar_comu_dispatch() {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_CPU, "Hanshake Kernel recibido");
                 break;
+
+            case PROCESO:
+                t_pcb_cpu* pcb = recibir_proceso(socket_dispatch_kernel);
+                log_info(LOGGER_CPU, "Proceso recibido: %d", pcb->pid);
+                pid_ejecutando = pcb->pid;
+                ejecutar_ciclo_instruccion(pcb);
+                log_info(LOGGER_CPU, "Se termino el ciclo ");    
+                pid_ejecutando = UINT32_MAX;         
+                break;
+
+            case LIMPIAR_PROCESO:
+                uint32_t pid = recibir_pid(socket_dispatch_kernel);
+
+                limpiar_entradas_tlb_por_pid(pid);
+                limpiar_entradas_cache_por_pid(pid);
+                
+                log_info(LOGGER_CPU, "Proceso %d finalizado", pid);
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Dispatch): %d", cod);
                 break;
         }
     }
+    terminar_cpu();
 }
 
 void manejar_comu_interrupt() {
@@ -130,7 +191,8 @@ void manejar_comu_interrupt() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_interrupt_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            if(cpu_terminada) break;
+            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE INTERRUPT");
             break;
         }
 
@@ -138,6 +200,19 @@ void manejar_comu_interrupt() {
             case HANDSHAKE_KERNEL:
                 log_info(LOGGER_CPU, "Hanshake Kernel recibido");
                 break;
+
+            case INT_DESALOJO:
+                uint32_t pid_desalojado = recibir_pid(socket_interrupt_kernel);
+                if(pid_desalojado != pid_ejecutando) {
+                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 0);
+                } else {
+                    pthread_mutex_lock(&mutex_interrupcion);
+                    hay_interrupcion = true;
+                    pthread_mutex_unlock(&mutex_interrupcion);
+                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 1);
+                }
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Interrupt): %d", cod);
                 break;
@@ -150,17 +225,75 @@ void manejar_comu_memoria() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_memoria, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_error(LOGGER_CPU, "CLIENTE DESCONECTADO");
+            if(cpu_terminada) break;
+            log_error(LOGGER_CPU, "MEMORIA DESCONECTADO");
             break;
         }
 
         switch(cod) {
             case HANDSHAKE_MEMORIA:
+                recibir_handshake_memoria(socket_memoria);
                 log_info(LOGGER_CPU, "Hanshake Memoria recibido");
+                log_info(LOGGER_CPU, "TAM_PAGINA : %d, ENTRADAS_POR_TABLA : %d, CANT_NIVELES : %d", TAM_PAGINA, ENTRADAS_POR_TABLA, CANT_NIVELES);
                 break;
+
+            case INSTRUCCION:
+                t_instruccion* inst = recibir_instruccion(socket_memoria);
+
+                pthread_mutex_lock(&mutex_respuesta);
+                inst_actual = inst;
+                pthread_mutex_unlock(&mutex_respuesta);
+
+                sem_post(&sem_instruccion);
+
+                break;
+
+            case RTA_MARCO:
+                uint32_t marco = recibir_marco(socket_memoria);
+                marco_recibido = marco;
+                log_info(LOGGER_CPU, "Marco recibido: %d", marco);
+                sem_post(&sem_marco);
+                break;
+
+            case RTA_CONTENIDO:
+                char* contenido = recibir_contenido(socket_memoria);
+                contenido_recibido = strdup(contenido); ;
+                log_info(LOGGER_CPU, "Contenido recibido: %s", contenido);
+                sem_post(&sem_contenido);
+                free(contenido);
+                break;
+
             default:
                 log_warning(LOGGER_CPU, "Codigo de operacion desconocido (Memoria): %d", cod);
                 break;
         }
     }
+}
+
+void destruir_semaforos_y_mutexs() {
+    sem_destroy(&sem_instruccion);
+    pthread_mutex_destroy(&mutex_syscall);
+    pthread_mutex_destroy(&mutex_respuesta);
+    pthread_mutex_destroy(&mutex_interrupcion);
+
+    log_info(LOGGER_CPU, "Se destruyeron los semaforos y mutexs");
+}
+
+void terminar_cpu() {
+    limpiar_tlb();
+    log_info(LOGGER_CPU, "Se limpio la tlb");
+
+    limpiar_cache();
+    log_info(LOGGER_CPU, "Se limpio el cache");
+    
+    close(socket_dispatch_kernel);
+    close(socket_interrupt_kernel);
+    close(socket_memoria);
+
+    destruir_semaforos_y_mutexs();
+    config_destroy(CONFIG_CPU);
+
+    log_warning(LOGGER_CPU, "Se destruyo la CPU");
+    log_destroy(LOGGER_CPU);
+    exit(EXIT_SUCCESS);
 }

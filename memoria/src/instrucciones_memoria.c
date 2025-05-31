@@ -1,12 +1,16 @@
 #include "include/gestor.h"
 
-void asignar_instrucciones(t_proceso_memoria* proceso) {
-    proceso->instrucciones = list_create();
+t_list* asignar_instrucciones(t_proceso_memoria* proceso) {
+    t_list* lista_instrucciones = list_create();
+    char path[256];
+    // strcpy(path, "/home/utnso/scripts-pruebas/");
+    strcpy(path, "../../utils/tests/");
+    strcat(path, proceso->path);
 
-    FILE* file = fopen(proceso->path, "r");
+    FILE* file = fopen(path, "r");
     if (file == NULL) {
-        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", proceso->path);
-        return;
+        log_error(LOGGER_MEMORIA, "Error al abrir el archivo de pseudocodigo: %s", path);
+        return NULL;
     }
 
     char line[100];
@@ -17,20 +21,23 @@ void asignar_instrucciones(t_proceso_memoria* proceso) {
         inst->param1 = calloc(1,100);
         inst->param2 = calloc(1,100);
 
-        int elementos = sscanf(line, "%s %s %s", inst->nombre, inst->param1, inst->param2);
+        //int elementos = sscanf(line, "%s %s %s", inst->nombre, inst->param1, inst->param2);
 
-        if(elementos == 2) {
-            inst->param2 = "";
-        } else if(elementos == 1) {
-            inst->param1 = "";
-            inst->param2 = "";
-        }
+        sscanf(line, "%99s %99s %99s", inst->nombre, inst->param1, inst->param2); //MAGIA CHINA 
 
-        list_add(proceso->instrucciones, inst);
+        // if(elementos == 2) {
+        //     inst->param2 = "";
+        // } else if(elementos == 1) {
+        //     inst->param1 = "";
+        //     inst->param2 = "";
+        // }
+
+        list_add(lista_instrucciones, inst);
     }
 
     fclose(file);
     
+    return lista_instrucciones;
 }
 
 t_instruccion_memoria* buscar_instruccion(t_pedido_instruccion* pedido) {

@@ -140,7 +140,7 @@ void enviar_handshake(int socket, op_code codigo) {
     }
 
     free(a_enviar);
-    //eliminar_paquete(paquete);
+    eliminar_paquete(paquete);
 }
 
 void crear_buffer(t_paquete *paquete) {
@@ -163,17 +163,19 @@ t_paquete *recibir_paquete(int socket_cliente) {
 	paquete->buffer->size = 0;
 	paquete->codigo_operacion = 0;
 
-	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), 0) != sizeof(uint32_t))
+	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), MSG_WAITALL) != sizeof(uint32_t))
 	{
 		printf("Error al recibir el tamanio del buffer\n");
+		eliminar_paquete(paquete);
 		return NULL;
 	}
 
 	paquete->buffer->stream = malloc(paquete->buffer->size);
 
-	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) != paquete->buffer->size)
+	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL) != paquete->buffer->size)
 	{
 		printf("Error al recibir el buffer\n");
+		eliminar_paquete(paquete);
 		return NULL;
 	}
 
@@ -235,6 +237,8 @@ int recibir_entero(int socket) {
 
 	return entero;
 }
+
+
 
 uint32_t recibir_pid(int socket) {
 	t_paquete* paquete = recibir_paquete(socket);

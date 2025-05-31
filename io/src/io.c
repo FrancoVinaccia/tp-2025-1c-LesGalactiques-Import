@@ -11,7 +11,10 @@ char* LOG_LEVEL;
 
 int socket_kernel;
 
+char* nombre_io;
 bool esta_ocupado;
+
+bool io_terminada = false;
 
 int main(int argc, char* argv[]) {
     if(argc != 2) {
@@ -22,7 +25,7 @@ int main(int argc, char* argv[]) {
     inicializar_config("io");
     log_info(LOGGER_IO, "INICIANDO IO \n");
 
-    char* nombre_io = argv[1];
+    nombre_io = argv[1];
     iniciar_conexiones(nombre_io);
 
     pthread_exit(NULL);
@@ -81,15 +84,13 @@ void manejar_comu_kernel() {
 
             case PETICION_IO:
                 t_pcb_io* pcb_io = recibir_pcb_io(socket_kernel);
+                se_va_a_zzz(pcb_io);
+                
+                break;
 
-                if(esta_ocupado) {
-                    enviar_respuesta(socket_kernel, LOGGER_IO, RESPUESTA_IO, 0);
-                } else {
-                    enviar_respuesta(socket_kernel, LOGGER_IO, RESPUESTA_IO, 1);
-                    esta_ocupado = true;
-                    se_va_a_zzz(pcb_io);
-                }
-
+            case KERNEL_TERMINADO:
+                log_warning(LOGGER_IO, "\nSe ha recibido la señal de que el kernel ha terminado");
+                io_terminada = true;
                 break;
 
             default:
@@ -98,4 +99,14 @@ void manejar_comu_kernel() {
                 break;
         }
     }
+    terminar_io();
+}
+
+void terminar_io() {
+    close(socket_kernel);
+
+    config_destroy(CONFIG_IO);
+    log_warning(LOGGER_IO, "Se destruyo la IO %s", nombre_io);
+    log_destroy(LOGGER_IO);
+    exit(EXIT_SUCCESS);
 }

@@ -19,8 +19,8 @@ t_proceso_memoria* deserializar_proceso(t_buffer* buffer) {
     memcpy(&proceso->pid, stream + desplazamiento, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
-    memcpy(&proceso->tamanio, stream + desplazamiento, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
+    memcpy(&proceso->tamanio, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
 
     int tamanio_archivo;
     memcpy(&tamanio_archivo, stream + desplazamiento, sizeof(int));
@@ -52,33 +52,53 @@ t_pedido_instruccion* deserializar_pedido_instruccion(t_buffer* buffer) {
     memcpy(&pedido->pid, stream + desplazamiento, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
-    memcpy(&pedido->pc, stream + desplazamiento, sizeof(uint32_t));
+    memcpy(&pedido->pc, stream + desplazamiento, sizeof(int));
 
     return pedido;
 }
 
-void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo) {
+void enviar_handshake_memoria(int socket, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
-    uint32_t tam_nom = strlen(inst->nombre) + 1;
-    uint32_t tam_param1 =strlen(inst->param1) + 1;
-    uint32_t tam_param2 = strlen(inst->param2)+1;
-
-    paquete->buffer->size = sizeof(uint32_t) * 3 + tam_nom + tam_param1 + tam_param2;
+    paquete->buffer->size = sizeof(int) * 3;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int desplazamiento = 0;
 
-    memcpy(paquete->buffer->stream + desplazamiento, &tam_nom, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + desplazamiento, &TAM_PAGINA, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &ENTRADAS_POR_TABLA, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &CANTIDAD_NIVELES, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MEMORIA, "Error al enviar el handshake de memoria");
+    }
+    eliminar_paquete(paquete);
+}
+
+void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+    int tam_nom = strlen(inst->nombre) + 1;
+    int tam_param1 =strlen(inst->param1) + 1;
+    int tam_param2 = strlen(inst->param2)+1;
+
+    paquete->buffer->size = sizeof(int) * 3 + tam_nom + tam_param1 + tam_param2;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_nom, sizeof(int));
+    desplazamiento += sizeof(int);
     memcpy(paquete->buffer->stream + desplazamiento, inst->nombre, tam_nom);
     desplazamiento += tam_nom;
 
-    memcpy(paquete->buffer->stream + desplazamiento, &tam_param1, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_param1, sizeof(int));
+    desplazamiento += sizeof(int);
     memcpy(paquete->buffer->stream + desplazamiento, inst->param1, tam_param1);
     desplazamiento += tam_param1;
     
-    memcpy(paquete->buffer->stream + desplazamiento, &tam_param2, sizeof(uint32_t));
-    desplazamiento += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_param2, sizeof(int));
+    desplazamiento += sizeof(int);
     memcpy(paquete->buffer->stream + desplazamiento, inst->param2, tam_param2);
     
     if (enviar_paquete(paquete, socket) == -1) {

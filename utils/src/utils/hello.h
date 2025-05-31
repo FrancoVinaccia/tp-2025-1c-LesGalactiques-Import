@@ -20,6 +20,8 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <dirent.h>
+#include <errno.h>
+#include <sys/time.h>
 
 /**
 * @brief Imprime un saludo por consola
@@ -41,14 +43,46 @@ typedef enum {
     HANDSHAKE_MEMORIA,
     HANDSHAKE_CPU,
     HANDSHAKE_IO,
+    KERNEL_TERMINADO,
     PETICION_IO,
     RESPUESTA_IO,
     FIN_IO,
     SOLICITUD_PROCESO,
     RESPUESTA_PROCESO,
+    FIN_PROCESO,
     SOLICITUD_INSTRUCCION,
-    INSTRUCCION
+    INSTRUCCION,
+    PROCESO,
+    MEMORY_DUMP,
+    SYSCALL_INIT_PROC,
+    SYSCALL_IO,
+    SYSCALL_MEMORY_DUMP,
+    SYSCALL_EXIT_PROC,
+    RESPUESTA_LIBERAR_ESPACIO,
+    RESPUESTA_DUMP_MEMORY,
+    DEVOLVER_CONTROL_KERNEL,
+    PROCESO_SUS_BLOCKED,
+    INT_DESALOJO,
+    RTA_DESALOJO,
+    SOLICITUD_MARCO,
+    SOLICITUD_CONTENIDO,
+    TLB_A_ACTUALIZAR,
+    RTA_MARCO,
+    RTA_CONTENIDO,
+    LIMPIAR_PROCESO
 } op_code;
+
+typedef enum {
+    NOOP,
+    WRITE,
+    READ,
+    GOTO,
+    IO,
+    INIT_PROC,
+    DUMP_MEMORY,
+    INST_EXIT,
+    ERROR_INSTRUCCION
+} instrucciones;
 
 typedef struct {
 	int size;
@@ -59,6 +93,15 @@ typedef struct {
 	op_code codigo_operacion;
 	t_buffer* buffer;
 } t_paquete;
+
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    BLOCKED,
+    SUSP_READY,
+    SUSP_BLOCKED
+} t_estado;
 
 // Funciones Conexiones
 int iniciar_servidor(char*, t_log* , char* , char* );
@@ -78,6 +121,6 @@ int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
 uint32_t recibir_pid(int);
 void enviar_respuesta(int, t_log*, op_code, int);
-
+void enviar_limpieza_proceso(int, uint32_t);
 
 #endif //UTILS_HELLO_H_

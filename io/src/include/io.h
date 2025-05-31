@@ -12,8 +12,10 @@ extern char* LOG_LEVEL;
 
 extern int socket_kernel;
 
+extern char* nombre_io;
 extern bool esta_ocupado;
 
+extern bool io_terminada;
 typedef struct {
     uint32_t pid;
     int tiempo_usleep;
@@ -23,5 +25,7 @@ void inicializar_config(char*);
 void iniciar_conexiones(char*);
 void* manejar_comunicaciones_kernel();
 void manejar_comu_kernel();
+
+void terminar_io();
 
 #endif //IO_H_

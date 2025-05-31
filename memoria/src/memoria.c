@@ -24,6 +24,8 @@ int socket_server;
 t_list* lista_procesos;
 uint32_t tamanio_disponible;
 
+bool memoria_terminada = false;
+
 int main(int argc, char* argv[]) {
 
     inicializar_config("memoria");
@@ -133,8 +135,7 @@ void* procesar_conexion_memoria(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_warning(LOGGER_MEMORIA, "CLIENTE DESCONECTADO");
-            //terminar_cpu();
+            log_error(LOGGER_MEMORIA, "CLIENTE DESCONECTADO");
             break;
         }
 
@@ -146,7 +147,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case HANDSHAKE_CPU:
                 log_info(LOGGER_MEMORIA, "Hanshake Cpu recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
+                enviar_handshake_memoria(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
 
             // COMUNICACION KERNEL
@@ -154,7 +155,8 @@ void* procesar_conexion_memoria(void* void_args) {
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
 
                 if(hay_espacio_libre(proceso->tamanio)) {
-                    asignar_instrucciones(proceso);
+                    proceso->instrucciones = list_create();
+                    proceso->instrucciones = asignar_instrucciones(proceso);
                     list_add(lista_procesos, proceso);
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
                 } else {
@@ -162,6 +164,38 @@ void* procesar_conexion_memoria(void* void_args) {
                 }
 
                 break;
+
+            case FIN_PROCESO:
+                uint32_t pid_fin = recibir_pid(socket_cliente);
+                
+                t_proceso_memoria* pcb_eliminar = obtener_proceso_memoria(pid_fin);
+                
+                int rta_fin = liberar_espacio_memoria(pcb_eliminar);
+
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
+
+                break;
+
+            case PROCESO_SUS_BLOCKED:
+                uint32_t pid_sus = recibir_pid(socket_cliente);
+
+                // int rta_sus = liberar_espacio_memoria(obtener_proceso_memoria(pid_sus));
+
+                t_proceso_memoria* pcb_sus = obtener_proceso_memoria(pid_sus);
+                tamanio_disponible += pcb_sus->tamanio;
+
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, 1);
+                break;
+
+            case MEMORY_DUMP:
+                uint32_t pid_dump = recibir_pid(socket_cliente);
+
+                // TODO
+
+                log_info(LOGGER_MEMORIA, "Se va a hacer el dump del pid = %d", pid_dump); 
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, 1);
+                break;
+                
                 
             // COMUNICACION CPU
             case SOLICITUD_INSTRUCCION:
@@ -171,6 +205,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 if(instruccion == NULL) {
                     log_warning(LOGGER_MEMORIA, "No se encontro la instruccion");
                 }
+                free(pedido);
 
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
@@ -180,6 +215,34 @@ void* procesar_conexion_memoria(void* void_args) {
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);
                 break;
         }
+
     }
+    terminar_memoria();
     return NULL;
+}
+
+void destruir_semaforos_y_mutexs() {
+
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i=0; i < list_size(lista_procesos); i++) {
+        eliminar_proceso(list_get(lista_procesos, i));
+        i--;
+    }
+    list_destroy(lista_procesos);
+
+    log_info(LOGGER_MEMORIA, "Se destruyeron las listas");
+}
+
+void terminar_memoria() {
+    close(socket_server);
+
+    destruir_semaforos_y_mutexs();
+    limpiar_y_destruir_listas();
+    config_destroy(CONFIG_MEMORIA);
+
+    log_warning(LOGGER_MEMORIA, "Se destruyo la memoria");
+    log_destroy(LOGGER_MEMORIA);
+    exit(EXIT_SUCCESS);
 }
