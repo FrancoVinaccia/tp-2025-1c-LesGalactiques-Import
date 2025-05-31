@@ -180,6 +180,8 @@ void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
     pcb->pc++;
 }
 
+// TODO: De esta manera, al momento de acceder a una página primero se deberá verificar la caché 
+// de páginas, luego la TLB y como última instancia la tabla de páginas en memoria.
 // Instrucciones
 // Inst -> param1 = direccion logica y param2 = datos string 
 void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
