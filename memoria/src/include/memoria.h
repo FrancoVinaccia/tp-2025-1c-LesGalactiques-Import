@@ -22,6 +22,8 @@ extern int socket_kernel;
 extern int socket_cpu;
 extern int socket_server;
 
+extern pthread_mutex_t mutex_memoria;
+
 extern t_list* lista_procesos;
 extern uint32_t tamanio_disponible;
 

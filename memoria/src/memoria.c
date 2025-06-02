@@ -21,6 +21,8 @@ int socket_kernel;
 int socket_cpu;
 int socket_server;
 
+pthread_mutex_t mutex_memoria;
+
 t_list* lista_procesos;
 uint32_t tamanio_disponible;
 
@@ -80,6 +82,8 @@ void iniciar_conexiones() {
 void iniciar_memoria() {
     tamanio_disponible = TAM_MEMORIA;
     lista_procesos = list_create();
+
+    pthread_mutex_init(&mutex_memoria, NULL);
 }
 
 void* escuchar_memoria() {
@@ -154,12 +158,18 @@ void* procesar_conexion_memoria(void* void_args) {
             case SOLICITUD_PROCESO:
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
 
+                pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
+                    asignar_espacio(proceso);
+                    pthread_mutex_unlock(&mutex_memoria);
+
                     proceso->instrucciones = list_create();
                     proceso->instrucciones = asignar_instrucciones(proceso);
                     list_add(lista_procesos, proceso);
+
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
                 } else {
+                    pthread_mutex_unlock(&mutex_memoria);
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 0);
                 }
 

@@ -14,15 +14,10 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 
 bool hay_espacio_libre(int tamanio) {
     if (tamanio_disponible >= tamanio) {
-        asignar_espacio(tamanio);
         return true;
     } else {
         return false;
     }
-}
-
-void asignar_espacio(int tamanio){
-    tamanio_disponible -= tamanio;
 }
 
 int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar){
