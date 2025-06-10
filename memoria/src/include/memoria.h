@@ -47,6 +47,7 @@ typedef struct {
     int tamanio;
     char* path;
     t_list* instrucciones;
+    t_list* tabla_multinivel;
 } t_proceso_memoria;
 
 typedef struct {

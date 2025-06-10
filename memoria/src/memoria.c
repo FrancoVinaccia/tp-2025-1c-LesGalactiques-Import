@@ -160,7 +160,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
-                    asignar_espacio(proceso);
+                    asignar_tablas_proceso(proceso);
                     pthread_mutex_unlock(&mutex_memoria);
 
                     proceso->instrucciones = list_create();
@@ -180,7 +180,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 
                 t_proceso_memoria* pcb_eliminar = obtener_proceso_memoria(pid_fin);
                 
-                int rta_fin = liberar_espacio_memoria(pcb_eliminar);
+                int rta_fin = liberar_espacio_memoria(pcb_eliminar, true);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
 
@@ -189,12 +189,12 @@ void* procesar_conexion_memoria(void* void_args) {
             case PROCESO_SUS_BLOCKED:
                 uint32_t pid_sus = recibir_pid(socket_cliente);
 
-                // int rta_sus = liberar_espacio_memoria(obtener_proceso_memoria(pid_sus));
+                int rta_sus = liberar_espacio_memoria(obtener_proceso_memoria(pid_sus), false);
 
                 t_proceso_memoria* pcb_sus = obtener_proceso_memoria(pid_sus);
                 tamanio_disponible += pcb_sus->tamanio;
 
-                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, 1);
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_sus);
                 break;
 
             case MEMORY_DUMP:

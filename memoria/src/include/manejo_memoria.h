@@ -2,13 +2,23 @@
 #define MANEJO_MEMORIA_H_
 
 extern void* memoria_usuario;
+extern t_list* frames_memoria;
+extern int frames_libres;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pag;
+    int inicio;
+    int fin;
+    bool ocupado;
+} t_frame;
 
 t_proceso_memoria* obtener_proceso_memoria(uint32_t);
 
 bool hay_espacio_libre(int);
-void asignar_espacio(int);
-int liberar_espacio_memoria(t_proceso_memoria*);
+int liberar_espacio_memoria(t_proceso_memoria*, bool);
 int eliminar_proceso(t_proceso_memoria*);
+int asignar_marco(uint32_t pid, int nro_pag);
 
 // Manejo WRITE y READ de la Memoria de Usuario
 void inicializar_memoria_usuario();

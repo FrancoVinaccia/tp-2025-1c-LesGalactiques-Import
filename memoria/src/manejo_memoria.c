@@ -1,6 +1,8 @@
 #include "include/gestor.h"
 
 void* memoria_usuario;
+t_list* frames_memoria;
+int frames_libres;
 
 t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
     for(int i=0; i< list_size(lista_procesos);i++){
@@ -13,22 +15,65 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 }
 
 bool hay_espacio_libre(int tamanio) {
-    if (tamanio_disponible >= tamanio) {
+    int frames_necesarios = (int) ceil(tamanio / TAM_PAGINA);
+    int cant_max_paginas = (int) ENTRADAS_POR_TABLA ^ (CANTIDAD_NIVELES - 1);
+    if (frames_necesarios <= frames_libres && frames_necesarios <= cant_max_paginas) {
         return true;
     } else {
         return false;
     }
 }
 
-int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar){
-    tamanio_disponible += pcb_a_eliminar->tamanio;
-    int eliminacion = eliminar_proceso(pcb_a_eliminar);
-    if(eliminacion == 1) {
-        log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
-    } else {
-        log_error(LOGGER_MEMORIA, "Error al eliminar el proceso");
+int asignar_marco(uint32_t pid, int nro_pag) {
+    if (frames_libres <= 0) {
+        log_error(LOGGER_MEMORIA, "No hay frames libres para asignar");
+        return -1; // No hay espacio
     }
-    return eliminacion;
+
+    for (int i = 0; i < list_size(frames_memoria); i++) {
+        t_frame* frame = list_get(frames_memoria, i);
+        if (!frame->ocupado) {
+            frame->ocupado = true;
+            frame->pid = pid;
+            frame->nro_pag = nro_pag;
+            frames_libres--;
+            log_info(LOGGER_MEMORIA, "Asignado marco %d a PID %d, Pagina %d", i, pid, nro_pag);
+            return i; // Retorna el índice del frame asignado
+        }
+    }
+    return -1; // No se encontró un frame libre
+}
+
+int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
+
+    for(int i=0; i < list_size(frames_memoria); i++) {
+        t_frame* frame = list_get(frames_memoria, i);
+        if(frame->pid == pcb_a_eliminar->pid) {
+            if(!termino) {
+                // MOVER A SWAP
+                // mover_a_swap(pcb_a_eliminar->pid, frame->nro_pag, frame);
+                log_info(LOGGER_MEMORIA, "Moviendo marco %d de PID %d a SWAP", i, pcb_a_eliminar->pid);
+            }
+            frame->ocupado = false;
+            frame->pid = 0;
+            frame->nro_pag = 0;
+            frames_libres++;
+            log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
+        }
+    }
+
+    if(termino) {
+        int eliminacion = eliminar_proceso(pcb_a_eliminar);
+
+        if(eliminacion == 1) {
+            log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
+        } else {
+            log_error(LOGGER_MEMORIA, "Error al eliminar el proceso");
+        }
+        return eliminacion;
+    } else {
+        return 1;
+    }
 }
 
 int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
@@ -50,6 +95,8 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
             }
             list_destroy(pcb->instrucciones);
             free(pcb->path);
+
+            // TODO: LIBERAR LAS TABLAS MULTINIVEL
             
             list_remove(lista_procesos, k);
             se_elimino = 1;
@@ -68,6 +115,15 @@ void inicializar_memoria_usuario() {
         exit(EXIT_FAILURE);
     }
     memset(memoria_usuario, 0, TAM_MEMORIA);
+    int cant_frames = (int) floor(TAM_MEMORIA / TAM_PAGINA);
+    frames_memoria = list_create();
+    for(int i=0; i < cant_frames; i++) {
+        t_frame* frame = malloc(sizeof(t_frame));
+        frame->inicio = i * TAM_PAGINA;
+        frame->fin = frame->inicio + TAM_PAGINA - 1;
+        frame->ocupado = false;
+        list_add(frames_memoria, frame);
+    }
+    frames_libres = cant_frames;
     log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d", TAM_MEMORIA);
 }
-
