@@ -1,6 +1,8 @@
 #ifndef MANEJO_MEMORIA_H_
 #define MANEJO_MEMORIA_H_
 
+#include "paginacion.h" //Raroo
+
 extern void* memoria_usuario;
 extern t_list* frames_memoria;
 extern int frames_libres;
@@ -19,6 +21,7 @@ bool hay_espacio_libre(int);
 int liberar_espacio_memoria(t_proceso_memoria*, bool);
 int eliminar_proceso(t_proceso_memoria*);
 int asignar_marco(uint32_t pid, int nro_pag);
+void eliminar_tablas_multinivel(t_tabla* tabla_principal);
 
 // Manejo WRITE y READ de la Memoria de Usuario
 void inicializar_memoria_usuario();

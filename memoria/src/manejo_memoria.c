@@ -96,15 +96,35 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
             list_destroy(pcb->instrucciones);
             free(pcb->path);
 
-            // TODO: LIBERAR LAS TABLAS MULTINIVEL
-            
+            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel,0);
+            eliminar_tablas_multinivel(tabla_principal);
+            list_destroy(pcb->tabla_multinivel); 
+
             list_remove(lista_procesos, k);
+            free(pcb); //lauti checkea que esto no estoy seguro
             se_elimino = 1;
             break;
         }
     }
 
     return se_elimino;
+}
+
+void eliminar_tablas_multinivel(t_tabla* tabla_principal){
+    if(!tabla_principal){
+        return;
+    }
+
+    for(int i=0;i<list_size(tabla_principal->entradas);i++){
+        t_entrada_tabla* entrada =list_get(tabla_principal->entradas,i);
+        if(entrada->sgte!=NULL){
+            eliminar_tablas_multinivel(entrada->sgte);
+        }
+            free(entrada);
+            return;
+    }
+        list_destroy(tabla_principal->entradas);
+        free(tabla_principal);
 }
 
 // Manejo WRITE y READ de la Memoria de Usuario
