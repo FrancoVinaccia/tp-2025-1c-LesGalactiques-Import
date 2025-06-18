@@ -199,8 +199,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case MEMORY_DUMP:
                 uint32_t pid_dump = recibir_pid(socket_cliente);
-
-                // TODO
+                dump_memory_handler(pid_dump);
 
                 log_info(LOGGER_MEMORIA, "Se va a hacer el dump del pid = %d", pid_dump); 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, 1);

@@ -7,6 +7,8 @@
 #include "manejo_memoria.h"
 #include "instrucciones_memoria.h"
 #include "paginacion.h"
+#include "dump_memory.h" 
+
 #include <math.h>
 
  
