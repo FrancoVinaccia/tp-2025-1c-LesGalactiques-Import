@@ -57,6 +57,69 @@ t_pedido_instruccion* deserializar_pedido_instruccion(t_buffer* buffer) {
     return pedido;
 }
 
+t_pedido_marco* recibir_pedido_marco(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_pedido_marco* pedido = deserializar_pedido_marco(paquete->buffer);
+    eliminar_paquete(paquete);
+    return pedido;
+}
+
+t_pedido_marco* deserializar_pedido_marco(t_buffer* buffer) {
+    t_pedido_marco* pedido = malloc(sizeof(t_pedido_marco));
+    if(!pedido) {
+        log_error(LOGGER_MEMORIA, "Error al asignar espacio al pedido");
+        return NULL;
+    }
+
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+
+    memcpy(&pedido->pid, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&pedido->nro_pag, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    uint32_t tam_entradas;
+    memcpy(&tam_entradas, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    pedido->entradas_tablas = malloc(tam_entradas);
+    for(int i=0; i < CANTIDAD_NIVELES; i++) {
+        memcpy(&pedido->entradas_tablas[i], stream + desplazamiento, sizeof(uint32_t));
+        desplazamiento += sizeof(uint32_t);
+    }
+
+    memcpy(&pedido->desplazamiento, stream + desplazamiento, sizeof(uint32_t));
+
+    return pedido;
+}
+
+t_pedido_contenido* recibir_pedido_contenido(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_pedido_contenido* pedido = deserializar_pedido_contenido(paquete->buffer);
+    eliminar_paquete(paquete);
+    return pedido;
+}
+
+t_pedido_contenido* deserializar_pedido_contenido(t_buffer* buffer) {
+    t_pedido_contenido* pedido = malloc(sizeof(t_pedido_contenido));
+    if(!pedido) {
+        log_error(LOGGER_MEMORIA, "Error al asignar espacio al pedido");
+        return NULL;
+    }
+
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+
+    memcpy(&pedido->pid, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&pedido->nro_pag, stream + desplazamiento, sizeof(uint32_t));
+
+    return pedido;
+}
+
 void enviar_handshake_memoria(int socket, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     paquete->buffer->size = sizeof(int) * 3;

@@ -2,6 +2,7 @@
 
 bool hay_syscall = false;
 bool hay_interrupcion = false;
+bool modifico_cache = false;
 int TAM_PAGINA;
 int ENTRADAS_POR_TABLA;
 int CANT_NIVELES;
@@ -214,6 +215,8 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
     
     log_warning(LOGGER_CPU, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>", 
                 pcb->pid, marco, entrada_cache->contenido);
+
+    modifico_cache = true;
 }
 
 // Inst -> param1 = direccion logica y param2 = tamanio de lo que se quiere leer
@@ -241,6 +244,7 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         free(contenido_recibido);
 
         posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido);
+        modifico_cache = true;
     }
 
     t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);

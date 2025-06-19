@@ -23,6 +23,11 @@ int eliminar_proceso(t_proceso_memoria*);
 int asignar_marco(uint32_t pid, int nro_pag);
 void eliminar_tablas_multinivel(t_tabla* tabla_principal);
 
+// Manejo pedidos CPU
+uint32_t obtener_marco_por_direccion(t_pedido_marco*);
+uint32_t obtener_marco_pagina(t_proceso_memoria*, uint32_t);
+void* obtener_contenido_pagina(t_proceso_memoria*, uint32_t);
+
 // Manejo WRITE y READ de la Memoria de Usuario
 void inicializar_memoria_usuario();
 

@@ -94,14 +94,14 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
                 free(inst);
             }
             list_destroy(pcb->instrucciones);
-            free(pcb->path);
 
             t_tabla* tabla_principal = list_get(pcb->tabla_multinivel,0);
             eliminar_tablas_multinivel(tabla_principal);
             list_destroy(pcb->tabla_multinivel); 
 
             list_remove(lista_procesos, k);
-            free(pcb); //lauti checkea que esto no estoy seguro
+            free(pcb->path);
+            free(pcb);
             se_elimino = 1;
             break;
         }
@@ -125,6 +125,51 @@ void eliminar_tablas_multinivel(t_tabla* tabla_principal){
     }
         list_destroy(tabla_principal->entradas);
         free(tabla_principal);
+}
+
+// Pedidos de cpu
+uint32_t obtener_marco_por_direccion(t_pedido_marco* pedido) {
+    t_proceso_memoria* proceso = obtener_proceso_memoria(pedido->pid);
+
+    t_tabla* tabla_actual = list_get(proceso->tabla_multinivel, 0);
+
+    for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
+        t_entrada_tabla* entrada = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
+
+        tabla_actual = entrada->sgte;
+    }
+
+    t_entrada_tabla* entrada_final = list_get(tabla_actual->entradas, pedido->entradas_tablas[CANTIDAD_NIVELES - 1]);
+    return entrada_final->marco;
+}
+
+uint32_t obtener_marco_pagina(t_proceso_memoria* proceso, uint32_t nro_pag){
+    for(int i=0; i < list_size(proceso->tabla_multinivel); i++) {
+        t_tabla* tabla = list_get(proceso->tabla_multinivel, i);
+
+        if(tabla->nivel != CANTIDAD_NIVELES -1) continue;
+
+        for(int j=0; j < list_size(tabla->entradas); j++) {
+            t_entrada_tabla* entrada = list_get(tabla->entradas, j);
+            if(entrada->nro_pag == nro_pag) {
+                return entrada->marco;
+            }
+        }
+    }
+
+    return -1;
+}
+
+void* obtener_contenido_pagina(t_proceso_memoria* proceso, uint32_t nro_pag) {
+    uint32_t marco = obtener_marco_pagina(proceso, nro_pag);
+    if(marco == -1) return NULL;
+    
+    t_frame* frame = list_get(frames_memoria, marco);
+    void* inicio_pagina = memoria_usuario + frame->inicio;
+
+    void* contenido = malloc(TAM_PAGINA);
+    memcpy(contenido, inicio_pagina, TAM_PAGINA);
+    return contenido;
 }
 
 // Manejo WRITE y READ de la Memoria de Usuario

@@ -3,6 +3,7 @@
 
 extern bool hay_syscall;
 extern bool hay_interrupcion;
+extern bool modifico_cache;
 
 extern int TAM_PAGINA;
 extern int ENTRADAS_POR_TABLA;

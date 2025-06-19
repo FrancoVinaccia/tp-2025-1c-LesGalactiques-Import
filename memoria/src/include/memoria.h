@@ -55,6 +55,19 @@ typedef struct {
     int pc;
 } t_pedido_instruccion;
 
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pag;
+    uint32_t* entradas_tablas;
+    uint32_t desplazamiento;
+} t_pedido_marco;
+
+
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pag;
+} t_pedido_contenido;
+
 void destruir_semaforos_y_mutexs();
 void limpiar_y_destruir_listas();
 void terminar_memoria();

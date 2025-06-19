@@ -1,7 +1,5 @@
 #include "include/gestor.h"
 
-
-
 void asignar_tablas_proceso(t_proceso_memoria* proceso) {
     proceso->tabla_multinivel = list_create();
 

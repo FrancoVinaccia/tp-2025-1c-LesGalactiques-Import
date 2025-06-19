@@ -267,6 +267,9 @@ void pedir_marco(uint32_t pid, t_direccion_logica* dire) {
     memcpy(paquete->buffer->stream + desplazamiento, &dire->nro_pag, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_entradas, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
     for(int i = 0; i < CANT_NIVELES; i++) {
         memcpy(paquete->buffer->stream + desplazamiento, &dire->entradas_por_nivel[i], sizeof(uint32_t));
         desplazamiento += sizeof(uint32_t);

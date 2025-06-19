@@ -219,6 +219,32 @@ void* procesar_conexion_memoria(void* void_args) {
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
                 break;
+
+            case SOLICITUD_MARCO:
+                t_pedido_marco* pedido_marco = recibir_pedido_marco(socket_cliente);
+
+                pthread_mutex_lock(&mutex_memoria);
+                uint32_t marco = obtener_marco_por_direccion(pedido_marco);
+                pthread_mutex_unlock(&mutex_memoria);
+
+                enviar_marco(socket_cliente, marco);
+                
+                break;
+
+            case SOLICITUD_CONTENIDO:
+                t_pedido_contenido* pedido_marco = recibir_pedido_contenido(socket_cliente);
+
+                pthread_mutex_lock(&mutex_memoria);
+                void* contenido = obtener_contenido_pagina(obtener_proceso_memoria(pedido_marco->pid), pedido_marco->nro_pag);
+                pthread_mutex_unlock(&mutex_memoria);
+
+                enviar_contenido(socket_cliente, contenido);
+                break;
+
+            case TLB_A_ACTUALIZAR:
+                
+                // TODO:
+                break;
                 
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);

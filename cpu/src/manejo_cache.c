@@ -138,7 +138,7 @@ void limpiar_entradas_cache_por_pid(uint32_t pid) {
             free(ent->contenido);
             list_replace_and_destroy_element(cache, i, NULL, free);
             contador ++;
-            if cache_llena ? cache_llena = false;
+            if(cache_llena) cache_llena = false;
         }
     }
 
