@@ -244,7 +244,6 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         free(contenido_recibido);
 
         posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido);
-        modifico_cache = true;
     }
 
     t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);

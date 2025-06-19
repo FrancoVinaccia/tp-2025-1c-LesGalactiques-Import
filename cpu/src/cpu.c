@@ -168,6 +168,7 @@ void manejar_comu_dispatch() {
                 log_info(LOGGER_CPU, "Se termino el ciclo ");
                 if(modifico_cache) {
                     enviar_tlb_memoria(pcb);
+                    modifico_cache = false;
                 }
                 pid_ejecutando = UINT32_MAX;         
                 break;
