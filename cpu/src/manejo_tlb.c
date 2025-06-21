@@ -94,13 +94,13 @@ int obtener_indice_lru() {
 }
 
 void limpiar_entradas_tlb_por_pid(uint32_t pid) {
-    int contador = 0
-    for(int i=0;i<list_size(tlb);i++){
+    int contador = 0;
+    for(int i=0; i < list_size(tlb); i++){
         t_entrada_tlb* entrada = list_get(tlb,i);
         if(entrada !=NULL && entrada->pid == pid) {
             list_replace_and_destroy_element(tlb, i, NULL, free);
             contador ++;
-            if tlb_llena ? tlb_llena = false;
+            if (tlb_llena) tlb_llena = false;
         }
     }
 

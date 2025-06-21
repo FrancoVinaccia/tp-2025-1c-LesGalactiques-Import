@@ -9,7 +9,11 @@ t_pedido_marco* recibir_pedido_marco(int);
 t_pedido_marco* deserializar_pedido_marco(t_buffer*);
 t_pedido_contenido* recibir_pedido_contenido(int);
 t_pedido_contenido* deserializar_pedido_contenido(t_buffer*);
+t_tlb_a_actualizar* recibir_tlb(int);
+t_tlb_a_actualizar* deserializar_tlb(t_buffer*);
 void enviar_instruccion(int, t_instruccion_memoria*, op_code);
 void enviar_handshake_memoria(int, op_code);
+void enviar_marco(int, uint32_t);
+void enviar_contenido(int, void*);
 
 #endif //COMUNICACIONES_H_

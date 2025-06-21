@@ -128,6 +128,18 @@ int obtener_indice_clock_m(){
     }
 }
 
+void enviar_entradas_cache_modificadas(uint32_t pid) {
+    int contador;
+    for(int i=0; i < list_size(cache); i++) {
+        t_entrada_cache* ent = list_get(cache, i);
+        if(ent->pid == pid && ent->bit_modificado == 1) {
+            enviar_tlb_memoria(ent);
+            contador ++;
+        }
+    }
+    log_info(LOGGER_CPU, "Se enviaron %d caches a memoria", contador);
+}
+
 void limpiar_entradas_cache_por_pid(uint32_t pid) {
     usleep(RETARDO_CACHE * 1000);
     int contador = 0;

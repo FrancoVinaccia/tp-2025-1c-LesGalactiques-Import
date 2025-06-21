@@ -157,12 +157,12 @@ uint32_t obtener_marco_pagina(t_proceso_memoria* proceso, uint32_t nro_pag){
         }
     }
 
-    return -1;
+    return UINT32_MAX;
 }
 
 void* obtener_contenido_pagina(t_proceso_memoria* proceso, uint32_t nro_pag) {
     uint32_t marco = obtener_marco_pagina(proceso, nro_pag);
-    if(marco == -1) return NULL;
+    if(marco == UINT32_MAX) return NULL;
     
     t_frame* frame = list_get(frames_memoria, marco);
     void* inicio_pagina = memoria_usuario + frame->inicio;
@@ -191,4 +191,26 @@ void inicializar_memoria_usuario() {
     }
     frames_libres = cant_frames;
     log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d", TAM_MEMORIA);
+}
+
+void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
+    t_proceso_memoria* proceso = obtener_proceso_memoria(tlb->pid);
+    uint32_t marco = obtener_marco_pagina(proceso, tlb->nro_pag);
+
+    if (marco == UINT32_MAX) {
+        log_error(LOGGER_MEMORIA, "No se pudo actualizar: marco no encontrado para PID %d, página %d", tlb->pid, tlb->nro_pag);
+        return;
+    }
+
+    t_frame* frame = list_get(frames_memoria, marco);
+    if (!frame) {
+        log_error(LOGGER_MEMORIA, "No se encontró el frame asociado al marco %d", marco);
+        return;
+    }
+
+    void* inicio_pagina = memoria_usuario + frame->inicio;
+
+    memcpy(inicio_pagina, tlb->contenido, TAM_PAGINA);
+
+    log_info(LOGGER_MEMORIA, "Contenido actualizado para PID %d, Página %d (Marco %d)", tlb->pid, tlb->nro_pag, marco);
 }

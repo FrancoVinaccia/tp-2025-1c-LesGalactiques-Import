@@ -120,6 +120,38 @@ t_pedido_contenido* deserializar_pedido_contenido(t_buffer* buffer) {
     return pedido;
 }
 
+t_tlb_a_actualizar* recibir_tlb(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_tlb_a_actualizar* tlb = deserializar_tlb(paquete->buffer);
+    eliminar_paquete(paquete);
+    return tlb;
+}
+
+t_tlb_a_actualizar* deserializar_tlb(t_buffer* buffer) {
+    t_tlb_a_actualizar* tlb = malloc(sizeof(t_tlb_a_actualizar));
+    if(!tlb) {
+        log_error(LOGGER_MEMORIA, "Error al asignar espacio al tlb");
+        return NULL;
+    }
+
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+
+    memcpy(&tlb->pid, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&tlb->nro_pag, stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    int tam_contenido;
+    memcpy(&tam_contenido, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(tlb->contenido, stream + desplazamiento, tam_contenido);
+
+    return tlb;
+}
+
 void enviar_handshake_memoria(int socket, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     paquete->buffer->size = sizeof(int) * 3;
@@ -166,6 +198,38 @@ void enviar_instruccion(int socket, t_instruccion_memoria* inst, op_code codigo)
     
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_MEMORIA, "Error al enviar la instruccion");
+    }
+    eliminar_paquete(paquete);
+}
+
+void enviar_marco(int socket, uint32_t marco) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(RTA_MARCO);
+
+    paquete->buffer->size = sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &marco, sizeof(uint32_t));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MEMORIA, "Error al enviar el marco");
+    }
+    eliminar_paquete(paquete);
+}
+
+void enviar_contenido(int socket, void* contenido) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(RTA_MARCO);
+
+    paquete->buffer->size = sizeof(int) + TAM_PAGINA;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream, &TAM_PAGINA, sizeof(uint32_t));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, (char*) contenido, TAM_PAGINA);
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MEMORIA, "Error al enviar el contenido");
     }
     eliminar_paquete(paquete);
 }

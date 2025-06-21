@@ -226,24 +226,34 @@ void* procesar_conexion_memoria(void* void_args) {
                 pthread_mutex_lock(&mutex_memoria);
                 uint32_t marco = obtener_marco_por_direccion(pedido_marco);
                 pthread_mutex_unlock(&mutex_memoria);
-
-                enviar_marco(socket_cliente, marco);
                 
+                enviar_marco(socket_cliente, marco);
+
+                free(pedido_marco->entradas_tablas);
+                free(pedido_marco);
                 break;
 
             case SOLICITUD_CONTENIDO:
-                t_pedido_contenido* pedido_marco = recibir_pedido_contenido(socket_cliente);
+                t_pedido_contenido* pedido_contenido = recibir_pedido_contenido(socket_cliente);
 
                 pthread_mutex_lock(&mutex_memoria);
-                void* contenido = obtener_contenido_pagina(obtener_proceso_memoria(pedido_marco->pid), pedido_marco->nro_pag);
+                void* contenido = obtener_contenido_pagina(obtener_proceso_memoria(pedido_contenido->pid), pedido_contenido->nro_pag);
                 pthread_mutex_unlock(&mutex_memoria);
 
                 enviar_contenido(socket_cliente, contenido);
+
+                free(pedido_contenido);
                 break;
 
             case TLB_A_ACTUALIZAR:
-                
-                // TODO:
+                t_tlb_a_actualizar* tlb = recibir_tlb(socket_cliente);
+
+                pthread_mutex_lock(&mutex_memoria);
+                actualizar_contenido_pagina(tlb);
+                pthread_mutex_unlock(&mutex_memoria);
+
+                free(tlb->contenido);
+                free(tlb);
                 break;
                 
             default:
