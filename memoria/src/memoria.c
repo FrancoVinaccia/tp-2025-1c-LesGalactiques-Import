@@ -24,6 +24,7 @@ int socket_server;
 pthread_mutex_t mutex_memoria;
 
 t_list* lista_procesos;
+t_list* lista_sus;
 uint32_t tamanio_disponible;
 
 bool memoria_terminada = false;
@@ -84,6 +85,7 @@ void iniciar_conexiones() {
 void iniciar_memoria() {
     tamanio_disponible = TAM_MEMORIA;
     lista_procesos = list_create();
+    lista_sus = list_create();
 
     pthread_mutex_init(&mutex_memoria, NULL);
     administrador_swap = crear_administrador_swap(PATH_SWAPFILE);
@@ -160,15 +162,36 @@ void* procesar_conexion_memoria(void* void_args) {
             // COMUNICACION KERNEL
             case SOLICITUD_PROCESO:
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
+                bool esta_sus = false;
+                for(int i= 0; i < list_size(lista_sus); i++) {
+                    t_proceso_memoria* sus = list_get(lista_sus, i);
+                    if(sus->pid == proceso->pid) {
+                        esta_sus = true;
+                        list_remove(lista_sus, i);
+                        break;
+                    }
+                }
 
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
-                    asignar_tablas_proceso(proceso);
-                    pthread_mutex_unlock(&mutex_memoria);
-
-                    proceso->instrucciones = list_create();
-                    proceso->instrucciones = asignar_instrucciones(proceso);
-                    list_add(lista_procesos, proceso);
+                    if(!esta_sus) {
+                        asignar_tablas_proceso(proceso);
+                        pthread_mutex_unlock(&mutex_memoria);
+    
+                        proceso->instrucciones = list_create();
+                        proceso->instrucciones = asignar_instrucciones(proceso);
+                        list_add(lista_procesos, proceso);
+                    } else {
+                        t_tabla* tabla_ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
+                        for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
+                            t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
+                            if(entrada) {
+                                sacar_del_swap(proceso->pid, entrada->nro_pag);
+                            } else {
+                                break;
+                            }
+                        }
+                    }
 
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
                 } else {
@@ -193,20 +216,18 @@ void* procesar_conexion_memoria(void* void_args) {
             case PROCESO_SUS_BLOCKED:
                 uint32_t pid_sus = recibir_pid(socket_cliente);
 
-                int rta_sus = liberar_espacio_memoria(obtener_proceso_memoria(pid_sus), false);
-
                 t_proceso_memoria* pcb_sus = obtener_proceso_memoria(pid_sus);
-                tamanio_disponible += pcb_sus->tamanio;
+                int rta_sus = liberar_espacio_memoria(pcb_sus, false);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_sus);
                 break;
 
             case MEMORY_DUMP:
                 uint32_t pid_dump = recibir_pid(socket_cliente);
-                dump_memory_handler(pid_dump);
+                int rta = dump_memory_handler(pid_dump);
 
                 log_info(LOGGER_MEMORIA, "Se va a hacer el dump del pid = %d", pid_dump); 
-                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, 1);
+                enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, rta);
                 break;
                 
                 

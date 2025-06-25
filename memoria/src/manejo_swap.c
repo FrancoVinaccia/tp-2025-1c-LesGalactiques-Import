@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-// TODO: VER QUE ANDE ESTO CON EL AMIGAZO
+// FIXME: VER QUE ANDE ESTO CON EL AMIGAZO
 
 // Función para inicializar el administrador de swap
 t_administrador_swap* crear_administrador_swap(char* path) {
@@ -29,6 +29,9 @@ void meter_a_swap(t_proceso_memoria* proceso) {
     t_tabla* tabla_ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);    
     for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
         t_entrada_tabla* entrada_tabla = list_get(tabla_ultimo_nivel->entradas, i);
+        if(!entrada_tabla) {
+            break;
+        }
         t_frame* frame = list_get(frames_memoria, entrada_tabla->marco);
         if(frame->ocupado) {
             // Asignar un nuevo marco en SWAP (expandiendo el archivo si es necesario)
@@ -83,7 +86,7 @@ void meter_a_swap(t_proceso_memoria* proceso) {
     pthread_mutex_unlock(&swap->mutex);
 }
 
-void sacar_de_swap(uint32_t pid, uint32_t nro_pagina) {
+void sacar_del_swap(uint32_t pid, uint32_t nro_pagina) {
     t_administrador_swap* swap = administrador_swap;
     pthread_mutex_lock(&swap->mutex);
     

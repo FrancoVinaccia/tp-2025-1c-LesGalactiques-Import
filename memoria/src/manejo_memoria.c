@@ -50,8 +50,10 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
         t_frame* frame = list_get(frames_memoria, i);
         if(frame->pid == pcb_a_eliminar->pid) {
             if(!termino) {
-                // MOVER A SWAP
-                // mover_a_swap(pcb_a_eliminar->pid, frame->nro_pag, frame);
+                list_add(lista_sus, pcb_a_eliminar);
+
+                meter_a_swap(pcb_a_eliminar);
+
                 log_info(LOGGER_MEMORIA, "Moviendo marco %d de PID %d a SWAP", i, pcb_a_eliminar->pid);
             }
             frame->ocupado = false;

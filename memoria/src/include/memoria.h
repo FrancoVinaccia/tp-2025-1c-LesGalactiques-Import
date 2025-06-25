@@ -25,6 +25,7 @@ extern int socket_server;
 extern pthread_mutex_t mutex_memoria;
 
 extern t_list* lista_procesos;
+extern t_list* lista_sus;
 extern uint32_t tamanio_disponible;
 
 extern bool memoria_terminada;

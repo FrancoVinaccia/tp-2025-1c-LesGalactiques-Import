@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-void dump_memory_handler(uint32_t pid) {
+int dump_memory_handler(uint32_t pid) {
     pthread_mutex_lock(&mutex_memoria);
 
     char path_dump[256];
@@ -11,7 +11,7 @@ void dump_memory_handler(uint32_t pid) {
     if (!f) {
         log_error(LOGGER_MEMORIA, "No se pudo abrir el archivo dump para PID %d", pid);
         pthread_mutex_unlock(&mutex_memoria);
-        return;
+        return 0;
     }
 
     for (int i = 0; i < list_size(frames_memoria); i++) {
@@ -29,4 +29,5 @@ void dump_memory_handler(uint32_t pid) {
     pthread_mutex_unlock(&mutex_memoria);
 
     usleep(RETARDO_MEMORIA * 1000);
+    return 1;
 }
