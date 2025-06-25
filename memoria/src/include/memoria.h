@@ -73,6 +73,22 @@ typedef struct {
     char* contenido;
 } t_tlb_a_actualizar;
 
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_pagina;
+    uint32_t marco_en_swap;
+} t_entrada_swap;
+
+typedef struct {
+    t_list* entradas_swap;    // Lista de t_entrada_swap
+    t_list* marcos_libres;    // Lista de marcos disponibles en swap
+    char* path_swapfile;
+    pthread_mutex_t mutex;
+    uint32_t proximo_marco_libre;  // Para asignación secuencial
+} t_administrador_swap;
+
+extern t_administrador_swap* administrador_swap;
+
 void destruir_semaforos_y_mutexs();
 void limpiar_y_destruir_listas();
 void terminar_memoria();

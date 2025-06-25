@@ -8,6 +8,7 @@
 #include "instrucciones_memoria.h"
 #include "paginacion.h"
 #include "dump_memory.h" 
+#include "manejo_swap.h"
 
 #include <math.h>
 

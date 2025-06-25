@@ -28,6 +28,8 @@ uint32_t tamanio_disponible;
 
 bool memoria_terminada = false;
 
+t_administrador_swap* administrador_swap;
+
 int main(int argc, char* argv[]) {
 
     inicializar_config("memoria");
@@ -84,6 +86,7 @@ void iniciar_memoria() {
     lista_procesos = list_create();
 
     pthread_mutex_init(&mutex_memoria, NULL);
+    administrador_swap = crear_administrador_swap(PATH_SWAPFILE);
 }
 
 void* escuchar_memoria() {
@@ -180,6 +183,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 
                 t_proceso_memoria* pcb_eliminar = obtener_proceso_memoria(pid_fin);
                 
+                // TODO: Mostrar metricas proceso
                 int rta_fin = liberar_espacio_memoria(pcb_eliminar, true);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
