@@ -16,7 +16,11 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 
 bool hay_espacio_libre(int tamanio) {
     int frames_necesarios = (int) ceil(tamanio / TAM_PAGINA);
-    int cant_max_paginas = (int) ENTRADAS_POR_TABLA ^ (CANTIDAD_NIVELES - 1);
+    int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1);
+
+    log_info(LOGGER_MEMORIA, "NECESITA %d frames, hay %d libres, max paginas %d", 
+             frames_necesarios, frames_libres, cant_max_paginas);
+
     if (frames_necesarios <= frames_libres && frames_necesarios <= cant_max_paginas) {
         return true;
     } else {
@@ -112,21 +116,22 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
     return se_elimino;
 }
 
-void eliminar_tablas_multinivel(t_tabla* tabla_principal){
-    if(!tabla_principal){
-        return;
-    }
-
-    for(int i=0;i<list_size(tabla_principal->entradas);i++){
-        t_entrada_tabla* entrada =list_get(tabla_principal->entradas,i);
-        if(entrada->sgte!=NULL){
+void eliminar_tablas_multinivel(t_tabla* tabla) {
+    if (!tabla) return;
+    
+    // Recorrer todas las entradas
+    for (int i = 0; i < list_size(tabla->entradas); i++) {
+        t_entrada_tabla* entrada = list_get(tabla->entradas, i);
+        
+        // Eliminar recursivamente tablas hijas
+        if (entrada->sgte) {
             eliminar_tablas_multinivel(entrada->sgte);
         }
-            free(entrada);
-            return;
+        free(entrada);
     }
-        list_destroy(tabla_principal->entradas);
-        free(tabla_principal);
+    
+    list_destroy(tabla->entradas);
+    free(tabla);
 }
 
 // Pedidos de cpu

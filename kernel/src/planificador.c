@@ -94,6 +94,8 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
     rta_proceso_memoria = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
+    log_warning(LOGGER_KERNEL, "SE RECIBE LA RTA = %d", mensaje_proceso);
+
     if(mensaje_proceso == 1) {
         pthread_mutex_lock(&mutex_cola_new);
         eliminar_pcb_lista(cola_new, pcb->pid);

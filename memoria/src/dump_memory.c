@@ -7,20 +7,43 @@ int dump_memory_handler(uint32_t pid) {
     time_t timestamp = time(NULL);
     sprintf(path_dump, "%s/%d-%ld.dmp", DUMP_PATH, pid, timestamp);
 
-    FILE* f = fopen(path_dump, "w");
+    FILE* f = fopen(path_dump, "wb");
     if (!f) {
         log_error(LOGGER_MEMORIA, "No se pudo abrir el archivo dump para PID %d", pid);
         pthread_mutex_unlock(&mutex_memoria);
         return 0;
     }
 
-    for (int i = 0; i < list_size(frames_memoria); i++) {
-        t_frame* frame = list_get(frames_memoria, i);
-        if (frame->ocupado && frame->pid == pid) {
-            void* inicio = memoria_usuario + i * TAM_PAGINA;
-            fprintf(f, "Marco: %d - PID: %d\n", i, frame->pid);
+    t_proceso_memoria* proceso = obtener_proceso_memoria(pid);
+    if (!proceso) {
+        log_error(LOGGER_MEMORIA, "Proceso %d no encontrado para dump", pid);
+        fclose(f);
+        pthread_mutex_unlock(&mutex_memoria);
+        return 0;
+    }
+
+    // Calcular páginas totales
+    int paginas_totales = (int)ceil(proceso->tamanio / (double)TAM_PAGINA);
+    void* buffer_pagina = malloc(TAM_PAGINA);
+    memset(buffer_pagina, 0, TAM_PAGINA); // Página vacía
+
+    for (int nro_pag = 0; nro_pag < paginas_totales; nro_pag++) {
+        // 1. Buscar en memoria física
+        uint32_t marco = obtener_marco_pagina(proceso, nro_pag);
+        
+        if (marco != UINT32_MAX) {
+            // Página en RAM
+            void* inicio = memoria_usuario + marco * TAM_PAGINA;
             fwrite(inicio, TAM_PAGINA, 1, f);
-            fprintf(f, "\n-----------------------\n");
+        } 
+        // 2. Buscar en swap
+        else if (pagina_en_swap(pid, nro_pag)) {
+            leer_pagina_swap(pid, nro_pag, buffer_pagina);
+            fwrite(buffer_pagina, TAM_PAGINA, 1, f);
+        } 
+        // 3. Página no asignada
+        else {
+            fwrite(buffer_pagina, TAM_PAGINA, 1, f); // Ceros
         }
     }
 

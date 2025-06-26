@@ -11,11 +11,11 @@ typedef struct {
     uint32_t nro_pag;
     t_tabla* sgte;
     uint32_t marco;
+    bool en_swap;
 } t_entrada_tabla;
-
 
 extern t_list* tablas;
 
-void asignar_tablas_proceso(t_proceso_memoria* proceso);
+void asignar_tablas_proceso(t_proceso_memoria*);
 
 #endif //PAGINACION_H_

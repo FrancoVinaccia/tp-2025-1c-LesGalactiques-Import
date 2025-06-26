@@ -24,28 +24,35 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
         }
     }
 
-    int paginas_necesarias = (int) ceil(proceso->tamanio / TAM_PAGINA);
-    // Ahora llenamos las entradas de cada tabla excepto el último nivel
-    for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) { //recorre cada nivel
-        for (int i = 0; i < list_size(tablas_por_nivel[nivel]); i++) { //recorre cada tabla de ese nivel
+    int paginas_necesarias = (int) ceil(proceso->tamanio / (double)TAM_PAGINA);
+    int pagina_global = 0;  // Contador global de páginas
+
+    // Ahora llenamos las entradas de cada tabla
+    for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
+        for (int i = 0; i < list_size(tablas_por_nivel[nivel]); i++) {
             t_tabla* tabla_actual = list_get(tablas_por_nivel[nivel], i);
 
-            for (int paginas_asignadas = 0; paginas_asignadas < ENTRADAS_POR_TABLA; paginas_asignadas++) { //recorre cada entrada de cada tabla de cada nivel
+            for (int j = 0; j < ENTRADAS_POR_TABLA; j++) {
                 t_entrada_tabla* entrada = malloc(sizeof(t_entrada_tabla));
+                
+                // Inicializar valores por defecto
+                entrada->marco = UINT32_MAX;
+                entrada->nro_pag = UINT32_MAX;
+                entrada->sgte = NULL;
+                entrada->en_swap = false;
 
                 if (nivel < CANTIDAD_NIVELES - 1) {
-                    // Si no estamos en el último nivel, enlazamos con tabla siguiente
-                    int siguiente_nro_tabla = i * ENTRADAS_POR_TABLA + paginas_asignadas;
+                    // Enlazar con tabla del siguiente nivel
+                    int siguiente_nro_tabla = i * ENTRADAS_POR_TABLA + j;
                     entrada->sgte = list_get(tablas_por_nivel[nivel + 1], siguiente_nro_tabla);
                 } else {
-                    // Último nivel: no tiene siguiente
-                    if(paginas_asignadas < paginas_necesarias) {
-                        entrada->marco = asignar_marco(proceso->pid, paginas_asignadas);
-                        entrada->nro_pag = paginas_asignadas;
-                        entrada->sgte = NULL;
-                    } else {
-                        break;
+                    // Último nivel: asignar marco solo si es necesario
+                    if (pagina_global < paginas_necesarias) {
+                        entrada->marco = asignar_marco(proceso->pid, pagina_global);
+                        entrada->nro_pag = pagina_global;
+                        pagina_global++;
                     }
+                    // Si no es necesario, se mantienen los valores por defecto (inválidos)
                 }
 
                 list_add(tabla_actual->entradas, entrada);

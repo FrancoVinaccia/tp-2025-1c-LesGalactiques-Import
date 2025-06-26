@@ -78,6 +78,8 @@ void inicializar_config(char* arg) {
     PUERTO_KERNEL_DISPATCH = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_DISPATCH");
     PUERTO_KERNEL_INTERRUPT = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_INTERRUPT");
     ENTRADAS_TLB = config_get_int_value(CONFIG_CPU, "ENTRADAS_TLB");
+    REEMPLAZO_TLB = config_get_string_value(CONFIG_CPU, "REEMPLAZO_TLB");
+    ENTRADAS_CACHE = config_get_int_value(CONFIG_CPU, "ENTRADAS_CACHE");
     REEMPLAZO_CACHE = config_get_string_value(CONFIG_CPU, "REEMPLAZO_CACHE");
     RETARDO_CACHE= config_get_int_value(CONFIG_CPU, "RETARDO_CACHE");
     LOG_LEVEL = config_get_string_value(CONFIG_CPU, "LOG_LEVEL");

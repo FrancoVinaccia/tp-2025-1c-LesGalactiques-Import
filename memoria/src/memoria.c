@@ -15,6 +15,7 @@ char* PATH_SWAPFILE;
 int RETARDO_SWAP;
 char* LOG_LEVEL;
 char* DUMP_PATH;
+char* PATH_INSTRUCCIONES;
 char* IP_MEMORIA;
 
 int socket_kernel;
@@ -63,6 +64,7 @@ void inicializar_config(char* arg) {
     RETARDO_SWAP = config_get_int_value(CONFIG_MEMORIA, "RETARDO_SWAP");
     LOG_LEVEL = config_get_string_value(CONFIG_MEMORIA, "LOG_LEVEL");
     DUMP_PATH = config_get_string_value(CONFIG_MEMORIA, "DUMP_PATH");
+    PATH_INSTRUCCIONES = config_get_string_value(CONFIG_MEMORIA, "PATH_INSTRUCCIONES");
 
     IP_MEMORIA = config_get_string_value(CONFIG_MEMORIA, "IP_MEMORIA");
 }
@@ -83,7 +85,7 @@ void iniciar_conexiones() {
 }
 
 void iniciar_memoria() {
-    tamanio_disponible = TAM_MEMORIA;
+    inicializar_memoria_usuario();
     lista_procesos = list_create();
     lista_sus = list_create();
 
@@ -162,6 +164,7 @@ void* procesar_conexion_memoria(void* void_args) {
             // COMUNICACION KERNEL
             case SOLICITUD_PROCESO:
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
+                log_warning(LOGGER_MEMORIA, "SE RECIBE EL PROCESO %d CON TAM %d", proceso->pid, proceso->tamanio);
                 bool esta_sus = false;
                 for(int i= 0; i < list_size(lista_sus); i++) {
                     t_proceso_memoria* sus = list_get(lista_sus, i);
@@ -171,7 +174,7 @@ void* procesar_conexion_memoria(void* void_args) {
                         break;
                     }
                 }
-
+                
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
                     if(!esta_sus) {

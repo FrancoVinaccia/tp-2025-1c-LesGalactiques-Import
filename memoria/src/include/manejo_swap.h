@@ -8,4 +8,7 @@ void* leer_datos_memoria_fisica(int);
 void escribir_datos_memoria_fisica(int, void*);
 void liberar_marco_memoria(uint32_t);
 
+bool pagina_en_swap(uint32_t, uint32_t);
+void leer_pagina_swap(uint32_t, uint32_t, void*);
+
 #endif //MANEJO_SWAP_H_
