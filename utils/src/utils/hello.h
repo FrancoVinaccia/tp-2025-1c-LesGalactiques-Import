@@ -22,6 +22,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <sys/time.h>
+#include <math.h>
 
 /**
 * @brief Imprime un saludo por consola

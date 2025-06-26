@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-// FIXME: VER QUE ANDE ESTO CON EL AMIGAZO
+// FIXME: VER TEMA DE PORQUE NO SE MUESTRAN BIEN LOS DATOS EN EL SWAP
 
 // Función para inicializar el administrador de swap
 t_administrador_swap* crear_administrador_swap(char* path) {

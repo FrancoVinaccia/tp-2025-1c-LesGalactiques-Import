@@ -19,6 +19,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     hay_interrupcion = false;
     pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
+        usleep(5000000);
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
             log_error(LOGGER_CPU, "Error al obtener la instrucción. Terminando ciclo.");

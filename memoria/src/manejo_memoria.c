@@ -15,7 +15,7 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 }
 
 bool hay_espacio_libre(int tamanio) {
-    int frames_necesarios = (int) ceil(tamanio / TAM_PAGINA);
+    int frames_necesarios = (int) ceil(tamanio / (double)TAM_PAGINA);
     int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1);
 
     log_info(LOGGER_MEMORIA, "NECESITA %d frames, hay %d libres, max paginas %d", 
