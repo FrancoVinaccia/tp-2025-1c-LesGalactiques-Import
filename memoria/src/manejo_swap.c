@@ -11,6 +11,7 @@ t_administrador_swap* crear_administrador_swap(char* path) {
     pthread_mutex_init(&swap->mutex, NULL);
     swap->proximo_marco_libre = 0;
     
+    // TODO: CREAR CARPETAS SI NO EXISTEN
     // Inicializar archivo de swap vacío o verificar uno existente
     FILE* file = fopen(path, "ab");  // Abrir para append, crea si no existe
     if(file) {
@@ -272,7 +273,6 @@ void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
     pthread_mutex_unlock(&swap->mutex);
 }
 
-// Funciones ficticias que deberías implementar según tu sistema
 void* leer_datos_memoria_fisica(int inicio) {
     void* inicio_pagina = memoria_usuario + inicio;
 

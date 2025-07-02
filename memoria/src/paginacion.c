@@ -24,7 +24,7 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
         }
     }
 
-    int paginas_necesarias = (int) ceil(proceso->tamanio / (double)TAM_PAGINA);
+    int paginas_necesarias = (int) ceil((double)proceso->tamanio / (double)TAM_PAGINA);
     int pagina_global = 0;  // Contador global de páginas
 
     // Ahora llenamos las entradas de cada tabla

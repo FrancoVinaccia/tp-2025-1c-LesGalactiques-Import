@@ -229,8 +229,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 // FIXME: ERROR EN DUMP "No se pudo abrir el archivo dump para PID 2"
                 uint32_t pid_dump = recibir_pid(socket_cliente);
                 int rta = dump_memory_handler(pid_dump);
-
-                log_info(LOGGER_MEMORIA, "Se va a hacer el dump del pid = %d", pid_dump); 
+                
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, rta);
                 break;
                 

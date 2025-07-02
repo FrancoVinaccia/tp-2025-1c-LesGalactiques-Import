@@ -238,9 +238,13 @@ void intentar_inicializar_proceso_new() {
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
+    log_error(LOGGER_KERNEL, "TAmanio cola new: %d", list_size(cola_new));
+    log_error(LOGGER_KERNEL, "Tamanio cola sus ready: %d", list_size(cola_sus_ready));
+
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
 
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
+        log_error(LOGGER_KERNEL, "PID A INICIALIZAR: %d", pcb_actual->pid);
         if(pcb_actual == NULL) {
             log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
             pthread_mutex_unlock(&mutex_cola_new);
@@ -271,9 +275,11 @@ void intentar_inicializar_proceso_new() {
 }
 
 t_pcb_kernel* obtener_proceso_new() {
+    log_error(LOGGER_KERNEL, "ALGORITMO COLA NEW: %s", ALGORITMO_COLA_NEW);
     if (strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
         if(list_size(cola_sus_ready) > 0) {
-            return list_remove(cola_sus_ready, 0);
+            t_pcb_kernel* pcb_sus_ready = list_get(cola_sus_ready, 0);
+            return pcb_sus_ready;
         } else if (list_size(cola_new) > 0) {
             return list_remove(cola_new, 0);
         }
@@ -288,8 +294,8 @@ t_pcb_kernel* obtener_proceso_pmcp() {
     uint32_t tam_minimo = UINT32_MAX;
 
     if(list_size(cola_sus_ready) > 0) {
-        for(int i=0; i < list_size(cola_sus_blocked); i++) {
-            t_pcb_kernel* pcb_actual = list_get(cola_sus_blocked, i);
+        for(int i=0; i < list_size(cola_sus_ready); i++) {
+            t_pcb_kernel* pcb_actual = list_get(cola_sus_ready, i);
             if(pcb_actual->tamanio < tam_minimo) {
                 pcb_a_inicializar = pcb_actual;
                 tam_minimo = pcb_actual->tamanio;

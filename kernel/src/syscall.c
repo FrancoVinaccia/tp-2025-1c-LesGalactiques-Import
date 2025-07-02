@@ -177,6 +177,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
 
         t_pcb_kernel* pcb = list_get(cola_sus_blocked, i);
         if(pcb->pid == pid) {
+            
             list_remove(cola_sus_blocked, i);
 
             sale_del_estado(pcb, SUSP_BLOCKED);

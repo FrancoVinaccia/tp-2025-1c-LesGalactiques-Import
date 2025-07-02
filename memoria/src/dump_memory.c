@@ -7,6 +7,18 @@ int dump_memory_handler(uint32_t pid) {
     time_t timestamp = time(NULL);
     sprintf(path_dump, "%s/%d-%ld.dmp", DUMP_PATH, pid, timestamp);
 
+    // TODO: CREAR CARPETAS SI NO EXISTEN
+    if(access(DUMP_PATH, F_OK) != 0) {
+        if (mkdir(DUMP_PATH, 0755) == -1) {
+            log_error(LOGGER_MEMORIA, "Error al crear el directorio");
+            return -1; // Salir si no se pudo crear el directorio
+        } else {
+            log_info(LOGGER_MEMORIA, "Directorio '%s' creado con éxito.\n", DUMP_PATH);
+        }
+    } else {
+        log_info(LOGGER_MEMORIA, "El directorio '%s' ya existe.\n", DUMP_PATH);
+    }
+
     FILE* f = fopen(path_dump, "wb");
     if (!f) {
         log_error(LOGGER_MEMORIA, "No se pudo abrir el archivo dump para PID %d", pid);
