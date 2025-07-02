@@ -185,7 +185,10 @@ void* procesar_conexion_memoria(void* void_args) {
                         proceso->instrucciones = asignar_instrucciones(proceso);
                         list_add(lista_procesos, proceso);
                     } else {
+                        // FIXME: ARREGLAR TEMA DE QUE EL LIST_GET DE SEG_FAULT
+                        log_warning(LOGGER_MEMORIA, "El proceso %d esta en sus", proceso->pid);
                         t_tabla* tabla_ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
+                        log_warning(LOGGER_MEMORIA, "TABLA");
                         for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
                             t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
                             if(entrada) {
@@ -226,10 +229,9 @@ void* procesar_conexion_memoria(void* void_args) {
                 break;
 
             case MEMORY_DUMP:
-                // FIXME: ERROR EN DUMP "No se pudo abrir el archivo dump para PID 2"
                 uint32_t pid_dump = recibir_pid(socket_cliente);
                 int rta = dump_memory_handler(pid_dump);
-                
+
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, rta);
                 break;
                 
