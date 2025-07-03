@@ -32,12 +32,17 @@ void meter_a_swap(t_proceso_memoria* proceso, uint32_t marco) {
         }
     }
 
-    log_error(LOGGER_MEMORIA, "TAM TABLAS: %d", list_size(proceso->tabla_multinivel));
     t_list* ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
-    
+
+    int paginas_proceso = (int) ceil((double)proceso->tamanio / (double)TAM_PAGINA);
+    log_warning(LOGGER_MEMORIA, "Subiendo %d páginas del proceso %d al swap", paginas_proceso, proceso->pid);
+    int paginas_subidas = 0;
     for(int nro_tabla = 0; nro_tabla < list_size(ultimo_nivel); nro_tabla++) {
         t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
+
         for (int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
+
+            if(paginas_subidas == paginas_proceso + 1) break;
             
             t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
             if (!entrada || entrada->en_swap) continue;
@@ -63,7 +68,7 @@ void meter_a_swap(t_proceso_memoria* proceso, uint32_t marco) {
             // 4. Registrar entrada
             t_entrada_swap* nueva = malloc(sizeof(t_entrada_swap));
             nueva->pid = proceso->pid;
-            nueva->nro_pagina = i;
+            nueva->nro_pagina = i * (nro_tabla + 1);
             nueva->marco_en_swap = marco_swap;
             list_add(administrador_swap->entradas_swap, nueva);
 
@@ -71,6 +76,8 @@ void meter_a_swap(t_proceso_memoria* proceso, uint32_t marco) {
             entrada->en_swap = true;
             liberar_marco_memoria(marco);
             entrada->marco = UINT32_MAX; // Marco inválido
+
+            paginas_proceso ++;
         }
     }
 
@@ -80,13 +87,13 @@ void meter_a_swap(t_proceso_memoria* proceso, uint32_t marco) {
 
 void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
     pthread_mutex_lock(&administrador_swap->mutex);
-    log_error(LOGGER_MEMORIA, "Sacando página %d del proceso %d de swap", nro_pag, pid);
+    log_warning(LOGGER_MEMORIA, "Sacando página %d del proceso %d de swap", nro_pag, pid);
 
     // Buscar entrada en swap
     t_entrada_swap* entrada = NULL;
+    log_warning(LOGGER_MEMORIA, "TAM ENTRADAS: %d", list_size(administrador_swap->entradas_swap));
     for (int i = 0; i < list_size(administrador_swap->entradas_swap); i++) {
         t_entrada_swap* temp = list_get(administrador_swap->entradas_swap, i);
-        if(temp) log_warning(LOGGER_MEMORIA, "Entrada en swap: PID %d, Pagina %d, Marco %d", temp->pid, temp->nro_pagina, temp->marco_en_swap);
         if (temp->pid == pid && temp->nro_pagina == nro_pag) {
             entrada = temp;
             break;
@@ -125,9 +132,11 @@ void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
     
     int nro_tabla = (int) ceil((double)nro_pag / (double)ENTRADAS_POR_TABLA);
     t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
+    log_info(LOGGER_MEMORIA, "TABLA NRO %d", nro_tabla);
 
     int nro_pagina_en_tabla = nro_pag % ENTRADAS_POR_TABLA;
     t_entrada_tabla* entrada_tabla = list_get(tabla_ultimo_nivel->entradas, nro_pagina_en_tabla);
+    log_info(LOGGER_MEMORIA, "ENTRADA NRO %d", nro_pagina_en_tabla);
     
     entrada_tabla->marco = marco_fisico;
     entrada_tabla->en_swap = false;

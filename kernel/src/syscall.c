@@ -61,6 +61,11 @@ void syscall_io(t_syscall_io* pcb_io) {
 
     if(io->esta_ocupada) {
         list_add(io->bloqueados, pcb_io);
+        
+        pthread_mutex_lock(&mutex_cola_blocked);
+        list_add(cola_blocked, pcb);
+        pthread_mutex_unlock(&mutex_cola_blocked);
+
         entra_a_nuevo_estado(pcb, BLOCKED);
         log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", pcb_io->nombre_io);
     } else {

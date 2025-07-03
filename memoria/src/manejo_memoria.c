@@ -38,8 +38,8 @@ int asignar_marco(uint32_t pid, int nro_pag) {
             frame->pid = pid;
             frame->nro_pag = nro_pag;
             frames_libres--;
-            return i; // Retorna el índice del frame asignado
             log_info(LOGGER_MEMORIA, "Asignado marco %d a PID %d, Pagina %d", i, pid, nro_pag);
+            return i; // Retorna el índice del frame asignado
         }
     }
     return -1; // No se encontró un frame libre

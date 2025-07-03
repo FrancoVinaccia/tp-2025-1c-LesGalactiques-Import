@@ -195,7 +195,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
                             for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
                                 t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
-                                if(entrada) {
+                                if(entrada->nro_pag != -1) {
                                     sacar_del_swap(proceso_existente->pid, entrada->nro_pag);
                                 } else {
                                     break;
@@ -203,7 +203,8 @@ void* procesar_conexion_memoria(void* void_args) {
                             }
                         }
                     }
-
+                    
+                    pthread_mutex_unlock(&mutex_memoria);
                     enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_PROCESO, 1);
                 } else {
                     pthread_mutex_unlock(&mutex_memoria);
