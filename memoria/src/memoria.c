@@ -164,7 +164,6 @@ void* procesar_conexion_memoria(void* void_args) {
             // COMUNICACION KERNEL
             case SOLICITUD_PROCESO:
                 t_proceso_memoria* proceso = recibir_proceso(socket_cliente);
-                log_warning(LOGGER_MEMORIA, "SE RECIBE EL PROCESO %d CON TAM %d", proceso->pid, proceso->tamanio);
                 bool esta_sus = false;
                 for(int i= 0; i < list_size(lista_sus); i++) {
                     t_proceso_memoria* sus = list_get(lista_sus, i);
@@ -178,6 +177,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
                     if(!esta_sus) {
+                        log_info(LOGGER_MEMORIA, "Se recibio un nuevo proceso: PID %d", proceso->pid);
                         asignar_tablas_proceso(proceso);
                         pthread_mutex_unlock(&mutex_memoria);
     
@@ -185,16 +185,21 @@ void* procesar_conexion_memoria(void* void_args) {
                         proceso->instrucciones = asignar_instrucciones(proceso);
                         list_add(lista_procesos, proceso);
                     } else {
-                        // FIXME: ARREGLAR TEMA DE QUE EL LIST_GET DE SEG_FAULT
-                        log_warning(LOGGER_MEMORIA, "El proceso %d esta en sus", proceso->pid);
-                        t_tabla* tabla_ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
-                        log_warning(LOGGER_MEMORIA, "TABLA");
-                        for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
-                            t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
-                            if(entrada) {
-                                sacar_del_swap(proceso->pid, entrada->nro_pag);
-                            } else {
-                                break;
+                        log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
+                        t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
+
+                        t_list* ultimo_nivel = list_get(proceso_existente->tabla_multinivel, CANTIDAD_NIVELES - 1);
+                        
+                        for(int nro_tabla = 0; nro_tabla < list_size(ultimo_nivel); nro_tabla++) {
+                            t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
+
+                            for(int i = 0; i < list_size(tabla_ultimo_nivel->entradas); i++) {
+                                t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, i);
+                                if(entrada) {
+                                    sacar_del_swap(proceso_existente->pid, entrada->nro_pag);
+                                } else {
+                                    break;
+                                }
                             }
                         }
                     }

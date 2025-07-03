@@ -16,10 +16,7 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 
 bool hay_espacio_libre(int tamanio) {
     int frames_necesarios = (int) ceil(tamanio / (double)TAM_PAGINA);
-    int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1);
-
-    log_info(LOGGER_MEMORIA, "NECESITA %d frames, hay %d libres, max paginas %d", 
-             frames_necesarios, frames_libres, cant_max_paginas);
+    int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1) * ENTRADAS_POR_TABLA;
 
     if (frames_necesarios <= frames_libres && frames_necesarios <= cant_max_paginas) {
         return true;
@@ -41,8 +38,8 @@ int asignar_marco(uint32_t pid, int nro_pag) {
             frame->pid = pid;
             frame->nro_pag = nro_pag;
             frames_libres--;
-            log_info(LOGGER_MEMORIA, "Asignado marco %d a PID %d, Pagina %d", i, pid, nro_pag);
             return i; // Retorna el índice del frame asignado
+            log_info(LOGGER_MEMORIA, "Asignado marco %d a PID %d, Pagina %d", i, pid, nro_pag);
         }
     }
     return -1; // No se encontró un frame libre
@@ -56,20 +53,22 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
             if(!termino) {
                 list_add(lista_sus, pcb_a_eliminar);
 
-                meter_a_swap(pcb_a_eliminar);
+                meter_a_swap(pcb_a_eliminar, i);
 
                 log_info(LOGGER_MEMORIA, "Moviendo marco %d de PID %d a SWAP", i, pcb_a_eliminar->pid);
             }
             frame->ocupado = false;
-            frame->pid = 0;
-            frame->nro_pag = 0;
+            frame->pid = UINT32_MAX;
+            frame->nro_pag = UINT32_MAX;
             frames_libres++;
             log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
         }
     }
 
     if(termino) {
-        int eliminacion = eliminar_proceso(pcb_a_eliminar);
+        int eliminacion = 1;
+        // TODO: Implementar la lógica de eliminación del proceso de la lista de procesos
+        //eliminar_proceso(pcb_a_eliminar);
 
         if(eliminacion == 1) {
             log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
@@ -101,7 +100,7 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
             }
             list_destroy(pcb->instrucciones);
 
-            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel,0);
+            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel, 0);
             eliminar_tablas_multinivel(tabla_principal);
             list_destroy(pcb->tabla_multinivel); 
 
