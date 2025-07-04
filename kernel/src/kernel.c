@@ -520,15 +520,12 @@ void* procesar_conexion_io(void* void_args) {
 
                 t_io* io = obtener_io(pcb_levantado->nombre_io);
 
-                //bool ocurrio_srt = 
-                manejar_fin_io(pcb_levantado->pid, io);
+                int se_llamo_mover_excecute = manejar_fin_io(pcb_levantado->pid, io);
 
                 free(pcb_levantado->nombre_io);
                 free(pcb_levantado);
 
-                //if(!ocurrio_srt) {
-                    intentar_mover_a_execute();
-                //}
+                if(se_llamo_mover_excecute == -1) intentar_mover_a_execute();
 
                 break;
 

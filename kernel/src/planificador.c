@@ -234,7 +234,7 @@ void marcar_cpu_libre(int socket_cliente) {
 }
 
 // ALGORITMO COLA NEW
-void intentar_inicializar_proceso_new() {
+int intentar_inicializar_proceso_new() {
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
@@ -245,7 +245,7 @@ void intentar_inicializar_proceso_new() {
             log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
             pthread_mutex_unlock(&mutex_cola_new);
             pthread_mutex_unlock(&mutex_cola_sus_ready);
-            return;
+            return -1;
         }
 
         pthread_mutex_unlock(&mutex_cola_new);
@@ -258,14 +258,17 @@ void intentar_inicializar_proceso_new() {
         if(esperando_fin_io) {
             esperando_fin_io = false;
             sem_post(&sem_io);
+            return -1;
         } else {
             intentar_mover_a_execute();
+            return 1;
         }
 
     } else {
         pthread_mutex_unlock(&mutex_cola_new);
         pthread_mutex_unlock(&mutex_cola_sus_ready);
         intentar_mover_a_execute();
+        return 1;
     }
 
 }

@@ -36,7 +36,7 @@ t_pcb_kernel* obtener_proceso_por_algoritmo();
 void ejecutar_proceso(t_cpus*, t_pcb_kernel*);
 void modificar_estado_cpu(t_cpus*, uint32_t);
 void marcar_cpu_libre(int);
-void intentar_inicializar_proceso_new();
+int intentar_inicializar_proceso_new();
 uint32_t obtener_tiempo_actual();
 uint32_t calcular_dif_tiempos();
 t_cpus* manejar_interrupcion_por_desalojo(uint32_t);

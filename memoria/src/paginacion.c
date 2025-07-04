@@ -64,6 +64,5 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
     for (int i = 0; i < CANTIDAD_NIVELES; i++) {
         t_list* tablas_nivel_actual = tablas_por_nivel[i];
         list_add(proceso->tabla_multinivel, tablas_nivel_actual);
-        log_warning(LOGGER_MEMORIA, "SE ASIGNARON %d TABLAS AL NIVEL %d", list_size(tablas_nivel_actual), i);
     }
 }

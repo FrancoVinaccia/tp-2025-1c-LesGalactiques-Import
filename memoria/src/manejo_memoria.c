@@ -46,22 +46,20 @@ int asignar_marco(uint32_t pid, int nro_pag) {
 }
 
 int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
-
+    
     for(int i=0; i < list_size(frames_memoria); i++) {
         t_frame* frame = list_get(frames_memoria, i);
         if(frame->pid == pcb_a_eliminar->pid) {
-            if(!termino) {
-                list_add(lista_sus, pcb_a_eliminar);
-
-                meter_a_swap(pcb_a_eliminar, i);
-
-                log_info(LOGGER_MEMORIA, "Moviendo marco %d de PID %d a SWAP", i, pcb_a_eliminar->pid);
+            if(!termino) {        
+                meter_a_swap(pcb_a_eliminar);
+            } else {
+                frame->ocupado = false;
+                frame->pid = UINT32_MAX;
+                frame->nro_pag = UINT32_MAX;
+                frames_libres++;
+                log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
             }
-            frame->ocupado = false;
-            frame->pid = UINT32_MAX;
-            frame->nro_pag = UINT32_MAX;
-            frames_libres++;
-            log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
+
         }
     }
 

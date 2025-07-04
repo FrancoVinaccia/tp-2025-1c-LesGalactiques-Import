@@ -177,7 +177,7 @@ void mover_a_suspend_blocked(uint32_t pid){
     }
 }
 
-void manejar_fin_io(uint32_t pid, t_io* io) {
+int manejar_fin_io(uint32_t pid, t_io* io) {
     for(int i=0; i < list_size(cola_sus_blocked); i++){
 
         t_pcb_kernel* pcb = list_get(cola_sus_blocked, i);
@@ -194,9 +194,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
 
             ejecutar_io_pcb_bloqueado(io);
 
-            intentar_inicializar_proceso_new();
-
-            return;
+            return intentar_inicializar_proceso_new();
         }
     }
     
@@ -223,9 +221,11 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
                 sem_post(&sem_io);
             }
         
-            return;
+            return -1;
         }
     }
+
+    return -1;
 }
 
 // VER SI FINALIZA UNA IO NO SE TIENE QUE EJCUTAR AUTOMATICAMENTE EL BLOQUEADO
