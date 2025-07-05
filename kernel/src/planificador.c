@@ -171,7 +171,7 @@ void intentar_mover_a_execute() {
 
     t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
     if(pcb == NULL) {
-        log_warning(LOGGER_KERNEL, "\nNo hay procesos en READY para mover a EXECUTE");
+        log_warning(LOGGER_KERNEL, "No hay procesos en READY para mover a EXECUTE");
         log_warning(LOGGER_KERNEL, "Se termina la ejecucion del programa");
         terminar_kernel();
         return;
@@ -210,10 +210,6 @@ t_pcb_kernel* obtener_proceso_por_algoritmo() {
 }
 
 void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
-    pthread_mutex_lock(&mutex_cola_ready);
-    eliminar_pcb_lista(cola_ready, pcb->pid);
-    pthread_mutex_unlock(&mutex_cola_ready);
-
     sale_del_estado(pcb, READY);
 
     pthread_mutex_lock(&mutex_cola_exec);
@@ -343,10 +339,12 @@ t_pcb_kernel* obtener_proceso_fifo() {
 
     if(list_size(cola_ready) == 0) {
         pthread_mutex_unlock(&mutex_cola_ready);
+        log_warning(LOGGER_KERNEL, "No hay procesos en ready");
         return NULL;
     }
 
     t_pcb_kernel* pcb_actual = list_remove(cola_ready, 0);
+    log_error(LOGGER_KERNEL, "PID DEL PROCESO COLA FIFO: %d", pcb_actual->pid);
     pthread_mutex_unlock(&mutex_cola_ready);
 
     return pcb_actual;
