@@ -127,6 +127,7 @@ void iniciar_kernel() {
     cola_sus_blocked = list_create();
     cola_sus_ready = list_create();
 
+    pthread_mutex_init(&mutex_colas, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_exec, NULL);
@@ -472,8 +473,8 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;
 
             default:
-                // Interrupt recibe codigos rarisimos
-                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
+                // FIXME: Interrupt recibe codigos rarisimos
+                // log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
 

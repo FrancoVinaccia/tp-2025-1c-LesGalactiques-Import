@@ -8,6 +8,7 @@ t_list* cola_blocked;
 t_list* cola_sus_blocked;
 t_list* cola_sus_ready;
 
+pthread_mutex_t mutex_colas;
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_blocked;
@@ -94,14 +95,27 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
     rta_proceso_memoria = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
-    log_warning(LOGGER_KERNEL, "SE RECIBE LA RTA = %d", mensaje_proceso);
-
     if(mensaje_proceso == 1) {
         pthread_mutex_lock(&mutex_cola_new);
-        eliminar_pcb_lista(cola_new, pcb->pid);
+        int se_removio_new = eliminar_pcb_lista(cola_new, pcb->pid);
         pthread_mutex_unlock(&mutex_cola_new);
+        
+        if(se_removio_new == 1) {
+            sale_del_estado(pcb, NEW);
+        } else {
+            pthread_mutex_lock(&mutex_cola_sus_ready);
+            int se_removio_sus = eliminar_pcb_lista(cola_sus_ready, pcb->pid);
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
+            
+            if(se_removio_sus == 1) {
+                sale_del_estado(pcb, SUSP_READY);
+            } else {
+                log_error(LOGGER_KERNEL, "No se pudo eliminar el PCB del estado NEW o SUSP_READY");
+                return 0;
+            }
+        }
 
-        sale_del_estado(pcb, NEW);
+        log_info(LOGGER_KERNEL, "El proceso %d se inicializo correctamente", pcb->pid);
 
         mover_a_ready(pcb);
         // if(SRT) { if (cpus_ocupadas) {....}}
@@ -122,14 +136,16 @@ void mover_a_ready(t_pcb_kernel* pcb) {
     log_info(LOGGER_KERNEL, "Proceso %d movido a READY", pcb->pid);
 }
 
-void eliminar_pcb_lista(t_list *lista, uint32_t pid) {
+int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
     for(int i=0; i < list_size(lista); i++) {
         t_pcb_kernel* pcb_actual = list_get(lista, i);
         if(pcb_actual->pid == pid){
             list_remove(lista, i);
-            return;
+            return 1;
         }
     }
+    
+    return 0;
 }
 
 void intentar_mover_a_execute() {
@@ -142,11 +158,15 @@ void intentar_mover_a_execute() {
         return;
     }
 
+    pthread_mutex_lock(&mutex_colas);
     if(verificar_colas()) {
         log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
         log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
         esperando_fin_io = true;
+        pthread_mutex_unlock(&mutex_colas);
         sem_wait(&sem_io);
+    } else {
+        pthread_mutex_unlock(&mutex_colas);
     }
 
     t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
@@ -163,6 +183,8 @@ void intentar_mover_a_execute() {
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
+    log_warning(LOGGER_KERNEL, "Tamanio colas: cola_exec: %d, cola_ready: %d, cola_blocked: %d, cola_sus_blocked: %d, cola_sus_ready: %d",
+                list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked), list_size(cola_sus_blocked), list_size(cola_sus_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
 }
 
@@ -238,6 +260,7 @@ int intentar_inicializar_proceso_new() {
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
+    log_warning(LOGGER_KERNEL, "Se esta tratando de inicializar un proceso en NEW o SUS_READY");
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
 
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
@@ -256,6 +279,7 @@ int intentar_inicializar_proceso_new() {
         }
 
         if(esperando_fin_io) {
+            log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
             esperando_fin_io = false;
             sem_post(&sem_io);
             return -1;
@@ -276,10 +300,11 @@ int intentar_inicializar_proceso_new() {
 t_pcb_kernel* obtener_proceso_new() {
     if (strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
         if(list_size(cola_sus_ready) > 0) {
-            t_pcb_kernel* pcb_sus_ready = list_get(cola_sus_ready, 0);
-            return pcb_sus_ready;
+            log_info(LOGGER_KERNEL, "SUS");
+            return list_get(cola_sus_ready, 0);
         } else if (list_size(cola_new) > 0) {
-            return list_remove(cola_new, 0);
+            log_info(LOGGER_KERNEL, "NEW");
+            return list_get(cola_new, 0);
         }
     } else if(strcmp(ALGORITMO_COLA_NEW, "PMCP") == 0) {
         return obtener_proceso_pmcp();

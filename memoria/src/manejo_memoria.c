@@ -52,6 +52,7 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
         if(frame->pid == pcb_a_eliminar->pid) {
             if(!termino) {        
                 meter_a_swap(pcb_a_eliminar);
+                return 1;
             } else {
                 frame->ocupado = false;
                 frame->pid = UINT32_MAX;
@@ -74,9 +75,8 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
             log_error(LOGGER_MEMORIA, "Error al eliminar el proceso");
         }
         return eliminacion;
-    } else {
-        return 1;
     }
+    return 1;
 }
 
 int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
@@ -84,6 +84,16 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
         log_error(LOGGER_MEMORIA, "Hubo problemas al obtener el proceso >:(");
         return 0;
     }
+
+    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Destruido - Métricas - Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>; Lec.Mem.: <%d>; Esc.Mem.: <%d>",
+                pcb_a_eliminar->pid,
+                pcb_a_eliminar->acceso_tabla,
+                pcb_a_eliminar->inst_solicitadas,
+                pcb_a_eliminar->bajadas_swap,
+                pcb_a_eliminar->subidas_memoria,
+                pcb_a_eliminar->lecturas,
+                pcb_a_eliminar->escrituras
+    );
 
     int se_elimino = 0;
     for(int k = 0; k < list_size(lista_procesos); k++) {

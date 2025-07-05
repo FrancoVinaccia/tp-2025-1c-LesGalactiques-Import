@@ -50,6 +50,12 @@ typedef struct {
     char* path;
     t_list* instrucciones;
     t_list* tabla_multinivel;
+    int acceso_tabla;
+    int inst_solicitadas;
+    int bajadas_swap;
+    int subidas_memoria;
+    int lecturas;
+    int escrituras;
 } t_proceso_memoria;
 
 typedef struct {

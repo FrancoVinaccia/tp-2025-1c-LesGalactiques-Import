@@ -9,6 +9,7 @@ extern t_list* cola_exit;
 extern t_list* cola_sus_blocked;
 extern t_list* cola_sus_ready;
 
+extern pthread_mutex_t mutex_colas;
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_blocked;
 extern pthread_mutex_t mutex_cola_new;
@@ -20,7 +21,7 @@ extern pthread_mutex_t mutex_pid;
 
 extern uint32_t pid_actual;
 
-void eliminar_pcb_lista(t_list *, uint32_t );
+int eliminar_pcb_lista(t_list *, uint32_t );
 void mover_a_ready(t_pcb_kernel*);
 void entra_a_nuevo_estado(t_pcb_kernel*, t_estado);
 void sale_del_estado(t_pcb_kernel*, t_estado);

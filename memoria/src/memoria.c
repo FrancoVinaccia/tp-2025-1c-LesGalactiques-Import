@@ -183,15 +183,24 @@ void* procesar_conexion_memoria(void* void_args) {
     
                         proceso->instrucciones = list_create();
                         proceso->instrucciones = asignar_instrucciones(proceso);
+                        proceso->acceso_tabla = 0;
+                        proceso->inst_solicitadas = 0;
+                        proceso->bajadas_swap = 0;
+                        proceso->subidas_memoria = 0;
+                        proceso->lecturas = 0;
+                        proceso->escrituras = 0;
+
                         list_add(lista_procesos, proceso);
+                        log_info(LOGGER_MEMORIA, "Se inicializo el nuevo proceso %d en la memoria", proceso->pid);
                     } else {
                         list_remove(lista_sus, posicion_lista_sus);
                         log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
                         t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
                         
                         int paginas_totales = (int)ceil((double)proceso_existente->tamanio / TAM_PAGINA);
-                        for(int nro_pag =0; nro_pag < paginas_totales; nro_pag++) {
+                        for(int nro_pag = 0; nro_pag < paginas_totales; nro_pag++) {
                             sacar_del_swap(proceso_existente->pid, nro_pag);
+                            proceso->bajadas_swap++;
                         }
                     }
                     
@@ -210,7 +219,6 @@ void* procesar_conexion_memoria(void* void_args) {
                 
                 t_proceso_memoria* pcb_eliminar = obtener_proceso_memoria(pid_fin);
                 
-                // TODO: Mostrar metricas proceso
                 int rta_fin = liberar_espacio_memoria(pcb_eliminar, true);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_LIBERAR_ESPACIO, rta_fin);
@@ -244,9 +252,13 @@ void* procesar_conexion_memoria(void* void_args) {
                 if(instruccion == NULL) {
                     log_warning(LOGGER_MEMORIA, "No se encontro la instruccion");
                 }
-                free(pedido);
 
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
+
+                t_proceso_memoria* proceso_memoria = obtener_proceso_memoria(pedido->pid);
+                proceso_memoria->inst_solicitadas++;
+
+                free(pedido);
 
                 break;
 
