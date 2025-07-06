@@ -7,7 +7,11 @@ int posicion_clock = 0;
 void inicializar_cache() {
     cache = list_create();
     for(int i = 0; i < ENTRADAS_CACHE; i++) {
-        list_add(cache, NULL);
+        t_entrada_cache* entrada = malloc(sizeof(t_entrada_cache));
+        entrada->pid = UINT32_MAX; // Indica que no hay proceso asignado
+        entrada->nro_pag = UINT32_MAX; // Indica que no hay pagina asign
+        entrada->contenido = NULL;
+        list_add(cache, entrada);
     }
 }
 
@@ -28,11 +32,13 @@ int buscar_en_cache(uint32_t pid, uint32_t pagina) {
 }
 
 int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
+    log_info(LOGGER_CPU, "Agregando a cache: PID: %d, Pagina: %d, Contenido: %s", pid, pagina, contenido);
     if(!cache_llena) {
+        log_info(LOGGER_CPU, "La cache no se encuentra llena");
         usleep(RETARDO_CACHE * 1000);
         for (int i = 0; i < ENTRADAS_CACHE; i++) {
             t_entrada_cache* entrada = list_get(cache, i);
-            if (entrada == NULL) {
+            if (entrada->pid == UINT32_MAX) { 
                 t_entrada_cache* nueva = malloc(sizeof(t_entrada_cache));
                 nueva->pid = pid;
                 nueva->nro_pag = pagina;
@@ -40,6 +46,7 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
                 nueva->bit_modificado = 0; // Inicialmente no modificado
                 nueva->bit_uso = 1; // Inicialmente en 1
                 list_replace_and_destroy_element(cache, i, nueva, free);
+                log_info(LOGGER_CPU, "Agregando entrada a cache en posicion: %d", i);
                 return i;
             }
         }
@@ -129,7 +136,7 @@ int obtener_indice_clock_m(){
 }
 
 void enviar_entradas_cache_modificadas(uint32_t pid) {
-    int contador;
+    int contador = 0;
     for(int i=0; i < list_size(cache); i++) {
         t_entrada_cache* ent = list_get(cache, i);
         if(ent->pid == pid && ent->bit_modificado == 1) {

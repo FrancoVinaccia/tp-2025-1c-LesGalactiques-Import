@@ -94,6 +94,12 @@ void iniciar_cpu() {
     pthread_mutex_init(&mutex_syscall, NULL);
     pthread_mutex_init(&mutex_respuesta, NULL);
     pthread_mutex_init(&mutex_interrupcion, NULL);
+
+    inicializar_tlb();
+    log_info(LOGGER_CPU, "Se inicializo la TLB con %d entradas", list_size(tlb));
+
+    inicializar_cache();
+    log_info(LOGGER_CPU, "Se inicializo la cache con %d entradas", list_size(cache));
 }
 
 void iniciar_conexiones() {
@@ -257,7 +263,7 @@ void manejar_comu_memoria() {
             case RTA_MARCO:
                 uint32_t marco = recibir_marco(socket_memoria);
                 marco_recibido = marco;
-                log_info(LOGGER_CPU, "Marco recibido: %d", marco);
+                log_info(LOGGER_CPU, "Marco recibido: %d", marco_recibido);
                 sem_post(&sem_marco);
                 break;
 

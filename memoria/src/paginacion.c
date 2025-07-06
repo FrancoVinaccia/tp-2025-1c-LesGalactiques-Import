@@ -50,6 +50,7 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
                     if (pagina_global < paginas_necesarias) {
                         entrada->marco = asignar_marco(proceso->pid, pagina_global);
                         entrada->nro_pag = pagina_global;
+                        entrada->sgte = NULL;
                         pagina_global++;
                     }
                     // Si no es necesario, se mantienen los valores por defecto (inválidos)

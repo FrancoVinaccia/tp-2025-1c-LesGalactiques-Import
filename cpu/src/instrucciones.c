@@ -194,7 +194,7 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         pedir_marco(pcb->pid, direccion_logica);
         
         sem_wait(&sem_marco);
-        uint32_t marco = marco_recibido;
+        marco = marco_recibido;
 
         agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
     }
@@ -263,8 +263,8 @@ t_direccion_logica* calcular_direccion_logica(char* dir_logica) {
     dir->entradas_por_nivel = malloc(sizeof(uint32_t) * CANT_NIVELES);
 
     for (int i = 0; i < CANT_NIVELES; i++) {
-        int divisor = (int) pow(ENTRADAS_POR_TABLA, (ENTRADAS_POR_TABLA - i));
-        dir->entradas_por_nivel[i] = (dir->nro_pag / divisor) % ENTRADAS_POR_TABLA;
+        int divisor = (int) pow(ENTRADAS_POR_TABLA, (CANT_NIVELES - 1 - i));
+        dir->entradas_por_nivel[i] = (int) floor(dir->nro_pag / divisor) % ENTRADAS_POR_TABLA;
     }
 
     return dir;

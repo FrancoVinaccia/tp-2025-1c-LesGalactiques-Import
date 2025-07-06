@@ -1,5 +1,25 @@
 #include "include/gestor.h"
 
+void limpiar_capeta(char* path) {
+    DIR* dir = opendir(path);
+    if (!dir) return;  // Si no existe la carpeta, no hacemos nada
+
+    struct dirent* entry;
+    char full_path[512];
+
+    while ((entry = readdir(dir)) != NULL) {
+        // Ignorar las entradas "." y ".."
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
+        remove(full_path);  // Elimina cada archivo
+    }
+
+    closedir(dir);
+}
+
 int dump_memory_handler(uint32_t pid) {
     pthread_mutex_lock(&mutex_memoria);
 
@@ -16,7 +36,7 @@ int dump_memory_handler(uint32_t pid) {
             log_info(LOGGER_MEMORIA, "Directorio '%s' creado con éxito.\n", DUMP_PATH);
         }
     } else {
-        log_info(LOGGER_MEMORIA, "El directorio '%s' ya existe.\n", DUMP_PATH);
+        limpiar_capeta(DUMP_PATH); 
     }
 
     FILE* f = fopen(path_dump, "wb");

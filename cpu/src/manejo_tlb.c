@@ -6,7 +6,10 @@ bool tlb_llena = false;
 void inicializar_tlb() {
     tlb = list_create();
     for(int i=0; i < ENTRADAS_TLB; i++) {
-        list_add(tlb, NULL);
+        t_entrada_tlb* entrada = malloc(sizeof(t_entrada_tlb));
+        entrada->pid = UINT32_MAX; // Indica que no hay proceso asignado
+        entrada->nro_pag = UINT32_MAX; // Indica que no hay pagina asignada
+        list_add(tlb, entrada);
     }
 }
 

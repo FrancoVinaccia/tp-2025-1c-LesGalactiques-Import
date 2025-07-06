@@ -88,6 +88,7 @@ t_pedido_marco* deserializar_pedido_marco(t_buffer* buffer) {
     for(int i=0; i < CANTIDAD_NIVELES; i++) {
         memcpy(&pedido->entradas_tablas[i], stream + desplazamiento, sizeof(uint32_t));
         desplazamiento += sizeof(uint32_t);
+        log_info(LOGGER_MEMORIA, "Entrada tabla %d: %d", i, pedido->entradas_tablas[i]);
     }
 
     memcpy(&pedido->desplazamiento, stream + desplazamiento, sizeof(uint32_t));
@@ -147,6 +148,7 @@ t_tlb_a_actualizar* deserializar_tlb(t_buffer* buffer) {
     memcpy(&tam_contenido, stream + desplazamiento, sizeof(int));
     desplazamiento += sizeof(int);
 
+    tlb->contenido = malloc(tam_contenido);
     memcpy(tlb->contenido, stream + desplazamiento, tam_contenido);
 
     return tlb;
@@ -217,7 +219,7 @@ void enviar_marco(int socket, uint32_t marco) {
 }
 
 void enviar_contenido(int socket, void* contenido) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(RTA_MARCO);
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(RTA_CONTENIDO);
 
     paquete->buffer->size = sizeof(int) + TAM_PAGINA;
     paquete->buffer->stream = malloc(paquete->buffer->size);

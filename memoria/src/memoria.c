@@ -264,6 +264,7 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case SOLICITUD_MARCO:
                 t_pedido_marco* pedido_marco = recibir_pedido_marco(socket_cliente);
+                log_info(LOGGER_MEMORIA, "Solicitud de marco recibida para PID: %d, Pagina: %d", pedido_marco->pid, pedido_marco->nro_pag);
 
                 pthread_mutex_lock(&mutex_memoria);
                 uint32_t marco = obtener_marco_por_direccion(pedido_marco);
@@ -289,6 +290,8 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case TLB_A_ACTUALIZAR:
                 t_tlb_a_actualizar* tlb = recibir_tlb(socket_cliente);
+
+                log_info(LOGGER_MEMORIA, "Se recibio la TLB del PID %d PAG %d con %s", tlb->pid, tlb->nro_pag, tlb->contenido);
 
                 pthread_mutex_lock(&mutex_memoria);
                 actualizar_contenido_pagina(tlb);

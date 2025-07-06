@@ -145,30 +145,43 @@ void eliminar_tablas_multinivel(t_tabla* tabla) {
 uint32_t obtener_marco_por_direccion(t_pedido_marco* pedido) {
     t_proceso_memoria* proceso = obtener_proceso_memoria(pedido->pid);
 
-    t_tabla* tabla_actual = list_get(proceso->tabla_multinivel, 0);
+    // Obtenes la lista de tablas del nivel 0, la tabla en ese nivel y la entrada
+    int nivel = 0;
+    t_list* nivel_actual = list_get(proceso->tabla_multinivel, 0);
+    t_tabla* tabla_actual = list_get(nivel_actual, pedido->entradas_tablas[0]);
+    t_entrada_tabla* entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[0]);
 
-    for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
-        t_entrada_tabla* entrada = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
-
-        tabla_actual = entrada->sgte;
+    while(entrada_actual->sgte != NULL) {
+        nivel++;
+        tabla_actual = entrada_actual->sgte;
+        entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
     }
 
-    t_entrada_tabla* entrada_final = list_get(tabla_actual->entradas, pedido->entradas_tablas[CANTIDAD_NIVELES - 1]);
-    return entrada_final->marco;
+    // for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
+    //     nivel_actual = list_get(proceso->tabla_multinivel, nivel);
+
+    //     tabla_actual = list_get(nivel_actual, pedido->entradas_tablas[nivel]);
+    //     t_entrada_tabla* entrada = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
+
+    //     tabla_actual = entrada->sgte;
+    //     log_info(LOGGER_MEMORIA, "Nivel actual : %d", tabla_actual->nivel);
+    // }
+
+    // t_entrada_tabla* entrada_final = list_get(tabla_actual->entradas, pedido->entradas_tablas[CANTIDAD_NIVELES - 1]);
+
+    return entrada_actual->marco;
 }
 
 uint32_t obtener_marco_pagina(t_proceso_memoria* proceso, uint32_t nro_pag){
-    for(int i=0; i < list_size(proceso->tabla_multinivel); i++) {
-        t_tabla* tabla = list_get(proceso->tabla_multinivel, i);
+    t_list* ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
+    int nro_tabla = (int) floor(nro_pag / ENTRADAS_POR_TABLA);
+    int nro_entrada = nro_pag % ENTRADAS_POR_TABLA;
 
-        if(tabla->nivel != CANTIDAD_NIVELES -1) continue;
-
-        for(int j=0; j < list_size(tabla->entradas); j++) {
-            t_entrada_tabla* entrada = list_get(tabla->entradas, j);
-            if(entrada->nro_pag == nro_pag) {
-                return entrada->marco;
-            }
-        }
+    t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
+    t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, nro_entrada);
+    if(entrada->nro_pag == nro_pag) {
+        proceso->acceso_tabla += CANTIDAD_NIVELES;
+        return entrada->marco;
     }
 
     return UINT32_MAX;
