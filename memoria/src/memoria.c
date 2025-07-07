@@ -150,9 +150,11 @@ void* procesar_conexion_memoria(void* void_args) {
             break;
         }
 
+        uspleep(RETARDO_MEMORIA * 1000);
+
         switch(cod) {
             case HANDSHAKE_KERNEL:
-                log_info(LOGGER_MEMORIA, "Hanshake Kernel recibido");
+                log_info(LOGGER_MEMORIA, "## Kernel Conectado - FD del socket: <%d>", socket_cliente);
                 enviar_handshake(socket_cliente, HANDSHAKE_MEMORIA);
                 break;
 
@@ -177,6 +179,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
+                    proceso->subidas_memoria++;
                     if(!esta_sus) {
                         asignar_tablas_proceso(proceso);
                         pthread_mutex_unlock(&mutex_memoria);
@@ -191,13 +194,16 @@ void* procesar_conexion_memoria(void* void_args) {
                         proceso->escrituras = 0;
 
                         list_add(lista_procesos, proceso);
-                        log_info(LOGGER_MEMORIA, "Se inicializo el nuevo proceso %d en la memoria", proceso->pid);
+                        log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", proceso->pid, proceso->tamanio);
                     } else {
                         list_remove(lista_sus, posicion_lista_sus);
                         log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
                         t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
                         
                         int paginas_totales = (int)ceil((double)proceso_existente->tamanio / TAM_PAGINA);
+
+                        usleep(RETARDO_SWAP * 1000);
+
                         for(int nro_pag = 0; nro_pag < paginas_totales; nro_pag++) {
                             sacar_del_swap(proceso_existente->pid, nro_pag);
                             proceso->bajadas_swap++;
@@ -238,6 +244,9 @@ void* procesar_conexion_memoria(void* void_args) {
 
             case MEMORY_DUMP:
                 uint32_t pid_dump = recibir_pid(socket_cliente);
+
+                log_warning(LOGGER_MEMORIA, "## PID: <%d> - Memory Dump solicitado", pid_dump);
+
                 int rta = dump_memory_handler(pid_dump);
 
                 enviar_respuesta(socket_cliente, LOGGER_MEMORIA, RESPUESTA_DUMP_MEMORY, rta);
@@ -254,6 +263,14 @@ void* procesar_conexion_memoria(void* void_args) {
                 }
 
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
+
+                if(strcmp(instruccion->param1, "") == 0) {
+                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s>", pedido->pid, pedido->pc, instruccion->nombre);
+                } else if(strcmp(instruccion->param2, "") == 0) {
+                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s>", pcb->pid, pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1);
+                } else {
+                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s> - <%s>", pcb->pid, pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1, instruccion->param2);
+                }
 
                 t_proceso_memoria* proceso_memoria = obtener_proceso_memoria(pedido->pid);
                 proceso_memoria->inst_solicitadas++;

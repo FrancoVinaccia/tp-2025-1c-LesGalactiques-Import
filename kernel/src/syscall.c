@@ -28,6 +28,24 @@ void exit_proc(uint32_t pid) {
         return;
     }
 
+    entra_a_nuevo_estado(pcb, EXIT);
+
+    log_warning(LOGGER_KERNEL, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), 
+                EXEC (%d) (%d), BLOCKED (%d) (%d), SUS_READY (%d) (%d), SUS_BLOCKED (%d) (%d)", pid,
+                list_get(pcb->metricas, NEW)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, NEW)->metrica_tiempo->tiempo_total,
+                list_get(pcb->metricas, READY)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, READY)->metrica_tiempo->tiempo_total,
+                list_get(pcb->metricas, EXEC)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, EXEC)->metrica_tiempo->tiempo_total,
+                list_get(pcb->metricas, BLOCKED)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, BLOCKED)->metrica_tiempo->tiempo_total,
+                list_get(pcb->metricas, SUSP_READY)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, SUSP_READY)->metrica_tiempo->tiempo_total,
+                list_get(pcb->metricas, SUSP_BLOCKED)->metrica_estado->cant_entradas,
+                list_get(pcb->metricas, SUSP_BLOCKED)->metrica_tiempo->tiempo_total
+    );
+
     limpiar_proceso(pcb);
 
     pthread_mutex_unlock(&mutex_lista_proceso);
@@ -38,7 +56,7 @@ void exit_proc(uint32_t pid) {
 
     pthread_mutex_lock(&mutex_mensaje); 
     if(rta_liberar_espacio == 1) {
-        log_info(LOGGER_KERNEL, "Proceso %d finalizado correctamente", pid);
+        log_info(LOGGER_KERNEL, "## (<%d>) - Finaliza el proceso", pid);
     } else {
         log_error(LOGGER_KERNEL, "Error al finalizar el proceso %d", pid);
     }
@@ -79,7 +97,7 @@ void syscall_io(t_syscall_io* pcb_io) {
         entra_a_nuevo_estado(pcb, BLOCKED);
 
         empezar_contador_suspension(pcb_io->pid, io->nombre);
-        log_info(LOGGER_KERNEL, "Se va a mimir");
+        log_warning(LOGGER_KERNEL, "## (<%d>) - Bloqueado por IO: <%s>", pcb_io->pid, io->nombre);
         
         free(pcb_io->nombre_io);
         free(pcb_io);

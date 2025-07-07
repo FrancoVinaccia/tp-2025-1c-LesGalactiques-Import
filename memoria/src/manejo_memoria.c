@@ -46,11 +46,12 @@ int asignar_marco(uint32_t pid, int nro_pag) {
 }
 
 int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
-    
+
     for(int i=0; i < list_size(frames_memoria); i++) {
         t_frame* frame = list_get(frames_memoria, i);
         if(frame->pid == pcb_a_eliminar->pid) {
-            if(!termino) {        
+            if(!termino) {      
+                usleep(RETARDO_SWAP * 1000);  
                 meter_a_swap(pcb_a_eliminar);
                 return 1;
             } else {
@@ -196,6 +197,10 @@ void* obtener_contenido_pagina(t_proceso_memoria* proceso, uint32_t nro_pag) {
 
     void* contenido = malloc(TAM_PAGINA);
     memcpy(contenido, inicio_pagina, TAM_PAGINA);
+
+    log_warning(LOGGER_MEMORIA, "## PID: <%d> - <Lectura> - Dir. Física: <%d> - Tamaño: <%d>", proceso->pid, marco, TAM_PAGINA);
+    proceso->lecturas++;
+
     return contenido;
 }
 
@@ -237,7 +242,9 @@ void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
 
     void* inicio_pagina = memoria_usuario + frame->inicio;
 
+    // TODO: Verificar si son iguales, y si lo son haces un return
     memcpy(inicio_pagina, tlb->contenido, TAM_PAGINA);
 
-    log_info(LOGGER_MEMORIA, "Contenido actualizado para PID %d, Página %d (Marco %d)", tlb->pid, tlb->nro_pag, marco);
+    log_info(LOGGER_MEMORIA, "## PID: <%d> - <Escritura> - Dir. Física: <%d> - Tamaño: <%d>", tlb->pid, marco, TAM_PAGINA);
+    proceso->escrituras++;
 }

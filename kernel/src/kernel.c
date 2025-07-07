@@ -354,12 +354,12 @@ void* procesar_conexion_dispatch(void* void_args) {
             // SYSCALLS
             case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <INIT_PROC>", init->pid);
+
                 eliminar_pcb_lista(cola_exec, init->pid);
 
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
-
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall init_proc");
 
                 init_proc(init->path, init->tamanio);
                 free(init->path);
@@ -375,12 +375,12 @@ void* procesar_conexion_dispatch(void* void_args) {
 
             case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <IO %s>", io->pid, io->nombre_io);
+
                 eliminar_pcb_lista(cola_exec, io->pid);
 
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
                 pcb_io->pc = io->pc;
-
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
 
                 resetear_estimaciones(pcb_io);
                 syscall_io(io);
@@ -391,12 +391,12 @@ void* procesar_conexion_dispatch(void* void_args) {
 
             case SYSCALL_MEMORY_DUMP:
                 t_memory_dump* memory_dump = recibir_memory_dump(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <DUMP_MEMORY>", memory_dump->pid);
+
                 eliminar_pcb_lista(cola_exec, memory_dump->pid);
 
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
-
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall memory_dump");
 
                 resetear_estimaciones(pcb_dump);
                 dump_memory(pcb_dump);
@@ -410,9 +410,9 @@ void* procesar_conexion_dispatch(void* void_args) {
             // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
-                eliminar_pcb_lista(cola_exec, pid_exit);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <EXIT_PROC>", pid_exit);
 
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall exit_proc");
+                eliminar_pcb_lista(cola_exec, pid_exit);
 
                 marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
@@ -461,6 +461,8 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
+
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", 0, ALGORITMO_PLANIFICACION);
                 
                 break;
 

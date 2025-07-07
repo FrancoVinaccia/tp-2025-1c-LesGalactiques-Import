@@ -1,5 +1,18 @@
 #include <utils/hello.h>
 
+char* estado_a_string(t_estado estado) {
+	switch (estado) {
+		case NEW: return "NEW";
+		case READY: return "READY";
+		case EXEC: return "EXEC";
+		case BLOCKED: return "BLOCKED";
+		case SUSP_READY: return "SUSP_READY";
+		case SUSP_BLOCKED: return "SUSP_BLOCKED";
+		case EXIT: return "EXIT";
+		default: return "UNKNOWN";
+	}
+}
+
 // SERVIDORES.C
 t_log *logger_recibido;
 

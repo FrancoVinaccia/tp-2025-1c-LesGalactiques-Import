@@ -26,6 +26,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
 
     pcb->pid = asignar_pid();
     pcb->pc = 0;
+    pcb->estado = SC;
     pcb->metricas = iniciar_metricas_proceso();
     pcb->tamanio = tamanio;
 
@@ -485,6 +486,9 @@ void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
 
     metrica->metrica_estado->cant_entradas++;
     metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
+
+    log_warning(LOGGER_KERNEL, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_a_string(pcb->estado), estado_a_string(estado));
+    pcb->estado = estado;
 }
 
 void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {

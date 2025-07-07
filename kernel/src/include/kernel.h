@@ -100,6 +100,7 @@ typedef struct {
 typedef struct{
     uint32_t pid;
     int pc;
+    t_estado estado;
     t_list* metricas;
     int tamanio;
     char* path;

@@ -17,13 +17,13 @@ int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
     for (int i = 0; i < ENTRADAS_TLB; i++) {
         t_entrada_tlb* entrada = list_get(tlb, i);
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
-            log_info(LOGGER_CPU, "PID: %d - TLB HIT - Pagina: %d", pid, pagina);
+            log_warning(LOGGER_CPU, "PID: <%d> - TLB HIT - Pagina: <%d>", pid, pagina);
             entrada->ultimo_acceso = time(NULL); // Revisar
             return entrada->marco;
         }
     }
     
-    log_info(LOGGER_CPU, "PID: %d - TLB MISS - Pagina: %d", pid, pagina);
+    log_warning(LOGGER_CPU, "PID: <%d> - TLB MISS - Pagina: <%d>", pid, pagina);
     return -1;
 }
 

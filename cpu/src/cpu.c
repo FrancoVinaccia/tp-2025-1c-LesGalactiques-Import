@@ -215,6 +215,8 @@ void manejar_comu_interrupt() {
 
             case INT_DESALOJO:
                 uint32_t pid_desalojado = recibir_pid(socket_interrupt_kernel);
+                log_warning(LOGGER_CPU, "## Llega interrupción al puerto Interrupt");
+
                 if(pid_desalojado != pid_ejecutando) {
                     enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 0);
                 } else {

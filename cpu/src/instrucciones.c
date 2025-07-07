@@ -19,7 +19,8 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     hay_interrupcion = false;
     pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
-        usleep(5000000);
+        usleep(RETARDO_CACHE * 1000);
+
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
             log_error(LOGGER_CPU, "Error al obtener la instrucción. Terminando ciclo.");
@@ -54,6 +55,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
 }
 
 t_instruccion* fetch(uint32_t pid, int pc) {
+    log_warning(LOGGER_CPU, "## PID: <%d> - FETCH - Program Counter: <%d>", pid, pc);
     pedir_instruccion_memoria(pid, pc);
 
     sem_wait(&sem_instruccion);
@@ -199,10 +201,12 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
     }
 
+    log_warning(LOGGER_CPU, "PID: <%d> - OBTENER MARCO - Página: <%d> - Marco: <%d>", pcb->pid, direccion_logica->nro_pag, marco);
+
     bool encontro_cache = false;
     int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
     if(posicion_cache == -1) {
-        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, inst->param2);
+        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, inst->param2, true);
     } else {
         encontro_cache = true;
     }
@@ -236,6 +240,8 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
     }
 
+    log_warning(LOGGER_CPU, "PID: <%d> - OBTENER MARCO - Página: <%d> - Marco: <%d>", pcb->pid, direccion_logica->nro_pag, marco);
+
     int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
     if(posicion_cache == -1) {
         pedir_contenido(pcb->pid, direccion_logica->nro_pag);
@@ -244,7 +250,7 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         char* contenido = strdup(contenido_recibido);
         free(contenido_recibido);
 
-        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido);
+        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido, false);
     }
 
     t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);
