@@ -387,6 +387,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 eliminar_pcb_lista(cola_exec, io->pid);
 
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
+                sale_del_estado(pcb_io, EXEC);
                 pcb_io->pc = io->pc;
 
                 resetear_estimaciones(pcb_io);
@@ -401,9 +402,10 @@ void* procesar_conexion_dispatch(void* void_args) {
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <DUMP_MEMORY>", memory_dump->pid);
 
                 eliminar_pcb_lista(cola_exec, memory_dump->pid);
-
+                
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
+                sale_del_estado(pcb_dump, EXEC);
 
                 resetear_estimaciones(pcb_dump);
                 dump_memory(pcb_dump);
@@ -414,12 +416,12 @@ void* procesar_conexion_dispatch(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <EXIT_PROC>", pid_exit);
 
                 eliminar_pcb_lista(cola_exec, pid_exit);
+                sale_del_estado(obtener_proceso(pid_exit), EXEC);
 
                 marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
@@ -453,24 +455,45 @@ void* procesar_conexion_interrupt(void* void_args) {
 
         switch (cod) {
             case HANDSHAKE_INTERRUPT:
+                char* nombre_cpu = recibir_nombre(socket_cliente);
+
                 sem_wait(&sem_handshake_cpu);
                 t_cpus* cpu_i = cpu_actual;                
                 
+                if(strcmp(cpu_i->nombre, nombre_cpu) != 0) {
+                    log_error(LOGGER_KERNEL, "El nombre de la CPU no coincide con el esperado. Esperado: %s, Recibido: %s", cpu_i->nombre, nombre_cpu);
+                }
+
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
 
                 log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
 
+                free(nombre_cpu);
+                
                 if(list_size(lista_cpus) == cant_cpus) {
                     sem_post(&sem_cpu);
                 }
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
+                t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", devolver_control->pid, ALGORITMO_PLANIFICACION);
 
-                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", 0, ALGORITMO_PLANIFICACION);
-                
+                eliminar_pcb_lista(cola_exec, devolver_control->pid);
+
+                t_pcb_kernel* pcb_devolver = obtener_proceso(devolver_control->pid);
+                sale_del_estado(pcb_devolver, EXEC);
+                pcb_devolver->pc = devolver_control->pc;
+                pcb_devolver->fue_desalojado = true;
+
+                mover_a_ready(pcb_devolver);
+
+                marcar_cpu_libre(socket_cliente);
+
+                intentar_mover_a_execute();        
+                free(devolver_control);        
                 break;
 
             case RTA_DESALOJO:
@@ -483,7 +506,7 @@ void* procesar_conexion_interrupt(void* void_args) {
 
             default:
                 // FIXME: Interrupt recibe codigos rarisimos
-                // log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
 
@@ -504,6 +527,7 @@ void* procesar_conexion_io(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(kernel_terminado) break;
+            eliminar_io(socket_cliente);
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }

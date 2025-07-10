@@ -36,7 +36,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     pcb->estimacion = ESTIMACION_INICIAL;
 
     pcb->fue_desalojado = false;
-    pcb->estimacion_restante = 0;
+    pcb->estimacion_restante = ESTIMACION_INICIAL;
     
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -399,54 +399,100 @@ uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estim
 }
 
 void manejar_srt(t_pcb_kernel* pcb_entrante) {
-    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
-        pthread_mutex_lock(&mutex_lista_cpus);
-        t_cpus* cpu_libre = obtener_cpu_libre();
-        pthread_mutex_unlock(&mutex_lista_cpus);
+    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") != 0) return;
+
+    pthread_mutex_lock(&mutex_lista_cpus);
+    t_cpus* cpu_libre = obtener_cpu_libre();
+    pthread_mutex_unlock(&mutex_lista_cpus);
+    
+    if(cpu_libre) {
+        log_info(LOGGER_KERNEL, "SRT: CPU libre disponible. Sin desalojo necesario.");
+        return;
+    }
+
+    // Calcular nueva estimación para el proceso entrante
+    uint32_t estimacion_nueva = calcular_estimacion_proxima(
+        pcb_entrante->tiempo_ejecucion_anterior,
+        pcb_entrante->estimacion
+    );
+
+    log_info(LOGGER_KERNEL, "SRT: Proceso entrante PID %d - Estimación: %u",
+             pcb_entrante->pid, estimacion_nueva);
+
+    pthread_mutex_lock(&mutex_cola_exec);
+    bool desalojo_necesario = false;
+    t_pcb_kernel* pcb_a_desalojar = NULL;
+    uint32_t menor_estimacion = estimacion_nueva;
+
+    // FIXME: SOY PUTOOOOOOOOOOOOOOOOOOOOOO
+    // Buscar el proceso en EXEC con la mayor estimación restante
+    for(int i = 0; i < list_size(cola_exec); i++) {
+        t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
+        t_metrica_tiempo* metrica = list_get(pcb_actual->metricas, EXEC);
         
-        if(cpu_libre) return;
+        // Calcular tiempo ejecutado en esta ráfaga
+        uint32_t tiempo_ejecutado = calcular_dif_tiempos(
+            metrica->tiempo_inicial,
+            obtener_tiempo_actual()
+        );
 
-        uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
-
-        pthread_mutex_lock(&mutex_cola_exec);
-        for(int i=0; i < list_size(cola_exec); i++) {
-            t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
-
-            t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
-            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
-
-            uint32_t estimacion_restante;
-            if(pcb_actual->estimacion_restante > 0) {
-                estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecucion;
-            } else {
-                estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
-            }
-
-            if(estimacion_restante > estimacion_proceso_nuevo) {
-                eliminar_pcb_lista(cola_exec, pcb_actual->pid);
-                pcb_actual->fue_desalojado = true;
-                pcb_actual->estimacion_restante = estimacion_restante;
-                sale_del_estado(pcb_actual, EXEC);
-                pthread_mutex_unlock(&mutex_cola_exec);
-
-                t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
-
-                sem_wait(&sem_interrupcion);
-
-                int rta = rta_interrupcion;
-                rta_interrupcion = 0;
-
-                if(rta != 1) {
-                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
-                    return;
-                }
-
-                ejecutar_proceso(cpu_liberada, pcb_entrante);
-                
-                return;
-            }            
+        // Calcular estimación restante (evitando underflow)
+        uint32_t estimacion_restante = 0;
+        if(pcb_actual->estimacion_restante > tiempo_ejecutado) {
+            estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecutado;
+        } else if(pcb_actual->estimacion > tiempo_ejecutado) {
+            estimacion_restante = pcb_actual->estimacion - tiempo_ejecutado;
         }
+
+        log_info(LOGGER_KERNEL, "SRT: Proceso en EXEC PID %d - Estimación Restante: %u",
+                 pcb_actual->pid, estimacion_restante);
+
+        // SRT: Desalojar si encontramos un proceso con mayor estimación restante
+        if(estimacion_restante > estimacion_nueva) {
+            desalojo_necesario = true;
+            if(estimacion_restante > menor_estimacion) {
+                menor_estimacion = estimacion_restante;
+                pcb_a_desalojar = pcb_actual;
+            }
+        }
+    }
+
+    if(desalojo_necesario && pcb_a_desalojar) {
+        log_info(LOGGER_KERNEL, "SRT: Desalojando PID %d (estim: %u) por PID %d (estim: %u)",
+                 pcb_a_desalojar->pid, menor_estimacion, pcb_entrante->pid, estimacion_nueva);
+
+        // Actualizar estimación restante del proceso desalojado
+        t_metrica_tiempo* metrica = list_get(pcb_a_desalojar->metricas, EXEC);
+        uint32_t tiempo_ejecutado = calcular_dif_tiempos(
+            metrica->tiempo_inicial,
+            obtener_tiempo_actual()
+        );
+        
+        if(pcb_a_desalojar->estimacion_restante > tiempo_ejecutado) {
+            pcb_a_desalojar->estimacion_restante -= tiempo_ejecutado;
+        } else {
+            pcb_a_desalojar->estimacion_restante = 0;
+        }
+
+        // Preparar desalojo
+        eliminar_pcb_lista(cola_exec, pcb_a_desalojar->pid);
+        pcb_a_desalojar->fue_desalojado = true;
+        sale_del_estado(pcb_a_desalojar, EXEC);
         pthread_mutex_unlock(&mutex_cola_exec);
+
+        t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_a_desalojar->pid);
+
+        sem_wait(&sem_interrupcion);
+        if(rta_interrupcion != 1) {
+            log_error(LOGGER_KERNEL, "Error al desalojar PID %d", pcb_a_desalojar->pid);
+            return;
+        }
+
+        log_info(LOGGER_KERNEL, "SRT: Ejecutando proceso entrante PID %d", pcb_entrante->pid);
+        ejecutar_proceso(cpu_liberada, pcb_entrante);
+    } else {
+        pthread_mutex_unlock(&mutex_cola_exec);
+        log_info(LOGGER_KERNEL, "SRT: No se requiere desalojo");
     }
 }
 

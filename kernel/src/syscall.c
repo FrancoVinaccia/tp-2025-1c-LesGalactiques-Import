@@ -321,3 +321,24 @@ void dump_memory(t_pcb_kernel* pcb) {
         exit_proc(pcb->pid);
     }
 }
+
+void eliminar_io(int socket) {
+    for(int i = 0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(io->socket == socket) {
+            log_info(LOGGER_KERNEL, "Se elimina la IO %s", io->nombre);
+            if(list_size(io->bloqueados) > 0) {
+                log_warning(LOGGER_KERNEL, "La IO %s tiene procesos bloqueados, se eliminarán", io->nombre);
+                for(int j = 0; j < list_size(io->bloqueados); j++) {
+                    t_pcb_kernel* pcb_bloqueado = list_get(io->bloqueados, j);
+                    log_info(LOGGER_KERNEL, "El proceso %d se elimina por desconexión de IO", pcb_bloqueado->pid);
+                    exit_proc(pcb_bloqueado->pid);
+                }
+            }
+            list_remove(lista_ios, i);
+            free(io->nombre);
+            free(io);
+            return;
+        }
+    }
+}

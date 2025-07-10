@@ -9,7 +9,7 @@ char* estado_a_string(t_estado estado) {
 		case SUSP_READY: return "SUSP_READY";
 		case SUSP_BLOCKED: return "SUSP_BLOCKED";
 		case EXIT: return "EXIT";
-		default: return "UNKNOWN";
+		default: return "SC";
 	}
 }
 
