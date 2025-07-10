@@ -20,6 +20,7 @@ extern pthread_mutex_t mutex_lista_cpus;
 extern pthread_mutex_t mutex_pid;
 
 extern uint32_t pid_actual;
+extern bool hubo_desalojo;
 
 int eliminar_pcb_lista(t_list *, uint32_t );
 void mover_a_ready(t_pcb_kernel*);

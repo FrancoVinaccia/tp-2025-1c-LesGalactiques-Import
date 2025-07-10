@@ -19,6 +19,7 @@ pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
 
 uint32_t pid_actual = 0;
+bool hubo_desalojo = false;
 
 t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
@@ -120,7 +121,7 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
 
         mover_a_ready(pcb);
         // if(SRT) { if (cpus_ocupadas) {....}}
-        manejar_srt(pcb);
+        // manejar_srt(pcb);
         return 1;
     } else {
         return 0;
@@ -134,7 +135,7 @@ void mover_a_ready(t_pcb_kernel* pcb) {
 
     entra_a_nuevo_estado(pcb, READY);
 
-    log_info(LOGGER_KERNEL, "Proceso %d movido a READY", pcb->pid);
+    if(!hubo_desalojo) manejar_srt(pcb);
 }
 
 int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
@@ -406,23 +407,22 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
     pthread_mutex_unlock(&mutex_lista_cpus);
     
     if(cpu_libre) {
-        log_info(LOGGER_KERNEL, "SRT: CPU libre disponible. Sin desalojo necesario.");
         return;
     }
 
     // Calcular nueva estimación para el proceso entrante
-    uint32_t estimacion_nueva = calcular_estimacion_proxima(
+    uint32_t estimacion_proceso_entrante = calcular_estimacion_proxima(
         pcb_entrante->tiempo_ejecucion_anterior,
         pcb_entrante->estimacion
     );
 
     log_info(LOGGER_KERNEL, "SRT: Proceso entrante PID %d - Estimación: %u",
-             pcb_entrante->pid, estimacion_nueva);
+             pcb_entrante->pid, estimacion_proceso_entrante);
 
     pthread_mutex_lock(&mutex_cola_exec);
     bool desalojo_necesario = false;
     t_pcb_kernel* pcb_a_desalojar = NULL;
-    uint32_t menor_estimacion = estimacion_nueva;
+    uint32_t mayor_estimacion = estimacion_proceso_entrante;
 
     // FIXME: SOY PUTOOOOOOOOOOOOOOOOOOOOOO
     // Buscar el proceso en EXEC con la mayor estimación restante
@@ -431,52 +431,57 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
         t_metrica_tiempo* metrica = list_get(pcb_actual->metricas, EXEC);
         
         // Calcular tiempo ejecutado en esta ráfaga
+        log_info(LOGGER_KERNEL, "ENTRO A EXEC EN %d", obtener_tiempo_actual());
         uint32_t tiempo_ejecutado = calcular_dif_tiempos(
             metrica->tiempo_inicial,
             obtener_tiempo_actual()
         );
+        log_info(LOGGER_KERNEL, "El proceso ejecuto por %d ms", tiempo_ejecutado);
 
         // Calcular estimación restante (evitando underflow)
-        uint32_t estimacion_restante = 0;
-        if(pcb_actual->estimacion_restante > tiempo_ejecutado) {
+        int estimacion_restante;
+        if(pcb_actual->fue_desalojado) {
+            log_info(LOGGER_KERNEL, "SU estimacion restante para esta rafaga %d", pcb_actual->estimacion_restante);
             estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecutado;
-        } else if(pcb_actual->estimacion > tiempo_ejecutado) {
+            if(estimacion_restante < 0) estimacion_restante = 0;
+        } else {
+            log_info(LOGGER_KERNEL, "SU estimacion para esta rafaga %d", pcb_actual->estimacion);
             estimacion_restante = pcb_actual->estimacion - tiempo_ejecutado;
+            if(estimacion_restante < 0) estimacion_restante = 0;
         }
 
-        log_info(LOGGER_KERNEL, "SRT: Proceso en EXEC PID %d - Estimación Restante: %u",
+        log_info(LOGGER_KERNEL, "SRT: Proceso en EXEC PID %d - Estimación Restante: %d",
                  pcb_actual->pid, estimacion_restante);
 
         // SRT: Desalojar si encontramos un proceso con mayor estimación restante
-        if(estimacion_restante > estimacion_nueva) {
+        if(estimacion_restante > mayor_estimacion) {
             desalojo_necesario = true;
-            if(estimacion_restante > menor_estimacion) {
-                menor_estimacion = estimacion_restante;
-                pcb_a_desalojar = pcb_actual;
-            }
+            mayor_estimacion = estimacion_restante;
+            pcb_a_desalojar = pcb_actual;
         }
     }
 
     if(desalojo_necesario && pcb_a_desalojar) {
         log_info(LOGGER_KERNEL, "SRT: Desalojando PID %d (estim: %u) por PID %d (estim: %u)",
-                 pcb_a_desalojar->pid, menor_estimacion, pcb_entrante->pid, estimacion_nueva);
+                 pcb_a_desalojar->pid, mayor_estimacion, pcb_entrante->pid, estimacion_proceso_entrante);
 
         // Actualizar estimación restante del proceso desalojado
-        t_metrica_tiempo* metrica = list_get(pcb_a_desalojar->metricas, EXEC);
-        uint32_t tiempo_ejecutado = calcular_dif_tiempos(
-            metrica->tiempo_inicial,
-            obtener_tiempo_actual()
-        );
+        // t_metrica_tiempo* metrica = list_get(pcb_a_desalojar->metricas, EXEC);
+        // uint32_t tiempo_ejecutado = calcular_dif_tiempos(
+        //     metrica->tiempo_inicial,
+        //     obtener_tiempo_actual()
+        // );
         
-        if(pcb_a_desalojar->estimacion_restante > tiempo_ejecutado) {
-            pcb_a_desalojar->estimacion_restante -= tiempo_ejecutado;
-        } else {
-            pcb_a_desalojar->estimacion_restante = 0;
-        }
+        // if(pcb_a_desalojar->estimacion_restante > tiempo_ejecutado) {
+        //     pcb_a_desalojar->estimacion_restante -= tiempo_ejecutado;
+        // } else {
+        //     pcb_a_desalojar->estimacion_restante = 0;
+        // }
 
-        // Preparar desalojo
-        eliminar_pcb_lista(cola_exec, pcb_a_desalojar->pid);
+        pcb_a_desalojar->estimacion_restante = mayor_estimacion;
         pcb_a_desalojar->fue_desalojado = true;
+
+        eliminar_pcb_lista(cola_exec, pcb_a_desalojar->pid);
         sale_del_estado(pcb_a_desalojar, EXEC);
         pthread_mutex_unlock(&mutex_cola_exec);
 
@@ -544,11 +549,10 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_total += dif;
 
     if(estado == EXEC) {
-        if(pcb->fue_desalojado) {
-            return;
+        if(!pcb->fue_desalojado) {
+            pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
+            pcb->tiempo_ejecucion_anterior = dif;
         }
-        pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
-        pcb->tiempo_ejecucion_anterior = dif;
     }
 }
 

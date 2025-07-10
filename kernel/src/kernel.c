@@ -367,13 +367,14 @@ void* procesar_conexion_dispatch(void* void_args) {
 
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
+                pcb->fue_desalojado = false;
+                sale_del_estado(pcb, EXEC);
 
                 init_proc(init->path, init->tamanio);
                 free(init->path);
                 free(init);
 
-                sale_del_estado(pcb, EXEC);
-                resetear_estimaciones(pcb);
+                // resetear_estimaciones(pcb);
                 mover_a_ready(pcb);
                 
                 marcar_cpu_libre(socket_cliente);
@@ -387,10 +388,10 @@ void* procesar_conexion_dispatch(void* void_args) {
                 eliminar_pcb_lista(cola_exec, io->pid);
 
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
-                sale_del_estado(pcb_io, EXEC);
                 pcb_io->pc = io->pc;
+                pcb_io->fue_desalojado = false;
+                sale_del_estado(pcb_io, EXEC);
 
-                resetear_estimaciones(pcb_io);
                 syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
@@ -405,9 +406,9 @@ void* procesar_conexion_dispatch(void* void_args) {
                 
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
+                pcb_dump->fue_desalojado = false;
                 sale_del_estado(pcb_dump, EXEC);
 
-                resetear_estimaciones(pcb_dump);
                 dump_memory(pcb_dump);
 
                 free(memory_dump);
@@ -421,7 +422,10 @@ void* procesar_conexion_dispatch(void* void_args) {
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <EXIT_PROC>", pid_exit);
 
                 eliminar_pcb_lista(cola_exec, pid_exit);
-                sale_del_estado(obtener_proceso(pid_exit), EXEC);
+
+                t_pcb_kernel* pcb_exit = obtener_proceso(pid_exit);
+                pcb_exit->fue_desalojado = false;
+                sale_del_estado(pcb_exit, EXEC);
 
                 marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
@@ -484,15 +488,28 @@ void* procesar_conexion_interrupt(void* void_args) {
                 eliminar_pcb_lista(cola_exec, devolver_control->pid);
 
                 t_pcb_kernel* pcb_devolver = obtener_proceso(devolver_control->pid);
-                sale_del_estado(pcb_devolver, EXEC);
+
                 pcb_devolver->pc = devolver_control->pc;
                 pcb_devolver->fue_desalojado = true;
 
+                t_metrica* metrica = list_get(pcb_devolver->metricas, EXEC);
+                int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+                int estimacion_restante = pcb_devolver->estimacion - tiempo_ejecucion;
+                if(estimacion_restante < 0) {
+                    pcb_devolver->estimacion_restante = 0;
+                } else {
+                    pcb_devolver->estimacion_restante = estimacion_restante;
+                }
+                
+                sale_del_estado(pcb_devolver, EXEC);
+
+                hubo_desalojo = true;
                 mover_a_ready(pcb_devolver);
+                hubo_desalojo = false;
 
-                marcar_cpu_libre(socket_cliente);
-
-                intentar_mover_a_execute();        
+                rta_interrupcion = 1;
+                sem_post(&sem_interrupcion);
+     
                 free(devolver_control);        
                 break;
 
@@ -505,7 +522,6 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;
 
             default:
-                // FIXME: Interrupt recibe codigos rarisimos
                 log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
@@ -551,6 +567,8 @@ void* procesar_conexion_io(void* void_args) {
 
             case FIN_IO:
                 t_proceso_levantado* pcb_levantado = recibir_proceso_levantado(socket_cliente);
+
+                log_info(LOGGER_KERNEL, "Se ha levantado el proceso %d de IO %s", pcb_levantado->pid, pcb_levantado->nombre_io);
 
                 t_io* io = obtener_io(pcb_levantado->nombre_io, socket_cliente);
 
