@@ -44,14 +44,15 @@ char* contenido_recibido;
 
 int main(int argc, char* argv[]) {
 
-    if(argc != 2) {
-        printf("Uso: %s [nombre_cpu] \n", argv[0]);
+    if(argc != 3) {
+        printf("Uso: %s [config] [nombre_cpu] \n", argv[0]);
         return -1;
     }
 
-    nombre_cpu = argv[1];
+    char* config = argv[1];
+    nombre_cpu = argv[2];
     
-    inicializar_config("cpu");
+    inicializar_config(config);
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
     iniciar_conexiones();

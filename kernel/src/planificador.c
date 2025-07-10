@@ -65,7 +65,7 @@ uint32_t asignar_pid() {
 t_list* iniciar_metricas_proceso() {
     t_list* lista = list_create();
 
-    for(int i=0; i < 6; i++) {
+    for(int i=0; i < 8; i++) {
         t_metrica* metrica = malloc(sizeof(t_metrica));
 
         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
@@ -150,42 +150,43 @@ int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
 }
 
 void intentar_mover_a_execute() {
-    pthread_mutex_lock(&mutex_lista_cpus);
-    t_cpus* cpu_libre = obtener_cpu_libre();
-    pthread_mutex_unlock(&mutex_lista_cpus);
+    for(int i = 0; i < cant_cpus; i++) {
+        t_cpus* cpu_libre = list_get(lista_cpus, i);
+        pthread_mutex_lock(&cpu_libre->mutex_cpu);
+        
+        if(cpu_libre->esta_ocupada) {
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            continue;
+        }
 
-    if(cpu_libre == NULL) {
-        log_info(LOGGER_KERNEL, "CPUs ocupadas, no se puede mover un proceso a EXECUTE");
-        return;
-    }
-
-    pthread_mutex_lock(&mutex_colas);
-    if(verificar_colas()) {
-        log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
-        log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
-        esperando_fin_io = true;
+        pthread_mutex_lock(&mutex_colas);
+        if(verificar_colas()) {
+            log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
+            log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
+            esperando_fin_io = true;
+            pthread_mutex_unlock(&mutex_colas);
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            sem_wait(&sem_io);
+            return;
+        }
         pthread_mutex_unlock(&mutex_colas);
-        sem_wait(&sem_io);
-    } else {
-        pthread_mutex_unlock(&mutex_colas);
-    }
 
-    t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
-    if(pcb == NULL) {
-        log_warning(LOGGER_KERNEL, "No hay procesos en READY para mover a EXECUTE");
-        log_warning(LOGGER_KERNEL, "Se termina la ejecucion del programa");
-        terminar_kernel();
-        return;
-    }
+        t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
+        if (pcb == NULL) {
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            log_warning(LOGGER_KERNEL, "No hay procesos en READY para mover a EXECUTE");
+            return;
+        }
 
-    ejecutar_proceso(cpu_libre, pcb);
+        ejecutar_proceso(cpu_libre, pcb);
+        pthread_mutex_unlock(&cpu_libre->mutex_cpu);  // 🔐 Unlock solo después de marcarla como ocupada
+    }
 }
+
 
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
-    log_warning(LOGGER_KERNEL, "Tamanio colas: cola_exec: %d, cola_ready: %d, cola_blocked: %d, cola_sus_blocked: %d, cola_sus_ready: %d",
-                list_size(cola_exec), list_size(cola_ready), list_size(cola_blocked), list_size(cola_sus_blocked), list_size(cola_sus_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
 }
 
@@ -217,14 +218,13 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
     list_add(cola_exec, pcb);
     pthread_mutex_unlock(&mutex_cola_exec);
 
-    pthread_mutex_lock(&mutex_lista_cpus);
     modificar_estado_cpu(cpu_libre, pcb->pid);
-    pthread_mutex_unlock(&mutex_lista_cpus);
 
     enviar_proceso_cpu(cpu_libre->socket_cpu_dispatch, pcb);
 
     entra_a_nuevo_estado(pcb, EXEC);
     log_warning(LOGGER_KERNEL, "El proceso %d se ejecuta en la cpu %s", pcb->pid, cpu_libre->nombre);
+    
 }
 
 void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {

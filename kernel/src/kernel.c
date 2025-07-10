@@ -54,16 +54,21 @@ int rta_interrupcion;
 
 bool kernel_terminado = false;
 
+int cant_cpus = 0;
+
 int main(int argc, char* argv[]){
 
-    if(argc != 3) {
-        printf("Uso: %s [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
+    if(argc != 5) {
+        printf("Uso: %s [config] [cpus_iniciales] [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
         return -1;
     }
 
-    int tamanio_proceso = atoi(argv[2]);
+    char* config = argv[1];
+    cant_cpus = atoi(argv[2]);
+    char* archivo = argv[3];
+    int tamanio_proceso = atoi(argv[4]);
     
-    inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
+    inicializar_config(config);
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
     iniciar_conexiones();
@@ -71,7 +76,7 @@ int main(int argc, char* argv[]){
 
     sem_wait(&sem_cpu);
 
-    t_pcb_kernel* pcb = crear_proceso(argv[1], tamanio_proceso);
+    t_pcb_kernel* pcb = crear_proceso(archivo, tamanio_proceso);
     if(inicializar_proceso(pcb) == 0) {
         log_error(LOGGER_KERNEL, "ERROR al asignar el espacio de memoria inicial");
         return -1;
@@ -345,6 +350,8 @@ void* procesar_conexion_dispatch(void* void_args) {
                 cpu_d->nombre = strdup(nombre_cpu);
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocupada = false;
+                pthread_mutex_init(&cpu_d->mutex_cpu, NULL);
+                
                 cpu_actual = cpu_d;
 
                 free(nombre_cpu);
@@ -455,7 +462,7 @@ void* procesar_conexion_interrupt(void* void_args) {
 
                 log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
 
-                if(list_size(lista_cpus) == 1) {
+                if(list_size(lista_cpus) == cant_cpus) {
                     sem_post(&sem_cpu);
                 }
                 break;        

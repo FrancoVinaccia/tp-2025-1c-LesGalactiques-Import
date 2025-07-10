@@ -34,7 +34,12 @@ t_administrador_swap* administrador_swap;
 
 int main(int argc, char* argv[]) {
 
-    inicializar_config("memoria");
+    if(argc != 2) {
+        printf("Uso: %s [config] \n", argv[0]);
+        return -1;
+    }
+
+    inicializar_config(argv[1]);
     log_info(LOGGER_MEMORIA, "INICIANDO MEMORIA \n");
 
     iniciar_conexiones();
@@ -150,7 +155,7 @@ void* procesar_conexion_memoria(void* void_args) {
             break;
         }
 
-        uspleep(RETARDO_MEMORIA * 1000);
+        usleep(RETARDO_MEMORIA * 1000);
 
         switch(cod) {
             case HANDSHAKE_KERNEL:
@@ -265,11 +270,11 @@ void* procesar_conexion_memoria(void* void_args) {
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
                 if(strcmp(instruccion->param1, "") == 0) {
-                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s>", pedido->pid, pedido->pc, instruccion->nombre);
+                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s>", pedido->pid, pedido->pc, instruccion->nombre);
                 } else if(strcmp(instruccion->param2, "") == 0) {
-                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s>", pcb->pid, pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1);
+                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1);
                 } else {
-                    log_warning(LOGGER_MEMORIA "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s> - <%s>", pcb->pid, pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1, instruccion->param2);
+                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1, instruccion->param2);
                 }
 
                 t_proceso_memoria* proceso_memoria = obtener_proceso_memoria(pedido->pid);

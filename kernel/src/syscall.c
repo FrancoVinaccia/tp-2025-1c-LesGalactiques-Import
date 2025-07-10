@@ -30,20 +30,27 @@ void exit_proc(uint32_t pid) {
 
     entra_a_nuevo_estado(pcb, EXIT);
 
-    log_warning(LOGGER_KERNEL, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), 
-                EXEC (%d) (%d), BLOCKED (%d) (%d), SUS_READY (%d) (%d), SUS_BLOCKED (%d) (%d)", pid,
-                list_get(pcb->metricas, NEW)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, NEW)->metrica_tiempo->tiempo_total,
-                list_get(pcb->metricas, READY)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, READY)->metrica_tiempo->tiempo_total,
-                list_get(pcb->metricas, EXEC)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, EXEC)->metrica_tiempo->tiempo_total,
-                list_get(pcb->metricas, BLOCKED)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, BLOCKED)->metrica_tiempo->tiempo_total,
-                list_get(pcb->metricas, SUSP_READY)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, SUSP_READY)->metrica_tiempo->tiempo_total,
-                list_get(pcb->metricas, SUSP_BLOCKED)->metrica_estado->cant_entradas,
-                list_get(pcb->metricas, SUSP_BLOCKED)->metrica_tiempo->tiempo_total
+    t_metrica* metrica_new = list_get(pcb->metricas, NEW);
+    t_metrica* metrica_ready = list_get(pcb->metricas, READY);
+    t_metrica* metrica_exec = list_get(pcb->metricas, EXEC);
+    t_metrica* metrica_blocked = list_get(pcb->metricas, BLOCKED);
+    t_metrica* metrica_susp_ready = list_get(pcb->metricas, SUSP_READY);
+    t_metrica* metrica_susp_blocked = list_get(pcb->metricas, SUSP_BLOCKED);
+
+    log_warning(LOGGER_KERNEL, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), EXEC (%d) (%d), BLOCKED (%d) (%d), SUS_READY (%d) (%d), SUS_BLOCKED (%d) (%d)", 
+                pid,
+                metrica_new->metrica_estado->cant_entradas,
+                metrica_new->metrica_tiempo->tiempo_total,
+                metrica_ready->metrica_estado->cant_entradas,
+                metrica_ready->metrica_tiempo->tiempo_total,
+                metrica_exec->metrica_estado->cant_entradas,
+                metrica_exec->metrica_tiempo->tiempo_total,
+                metrica_blocked->metrica_estado->cant_entradas,
+                metrica_blocked->metrica_tiempo->tiempo_total,
+                metrica_susp_ready->metrica_estado->cant_entradas,
+                metrica_susp_ready->metrica_tiempo->tiempo_total,
+                metrica_susp_blocked->metrica_estado->cant_entradas,
+                metrica_susp_blocked->metrica_tiempo->tiempo_total
     );
 
     limpiar_proceso(pcb);
@@ -116,7 +123,7 @@ t_io* obtener_io(char* nombre) {
 
 t_pcb_kernel* obtener_proceso(uint32_t pid) {
     for(int i=0; i < list_size(lista_procesos); i++) {
-        t_pcb_kernel* pcb_act = list_get(lista_procesos, i);
+        t_pcb_kernel* pcb_act = list_get(lista_procesos, i);        
         if(pcb_act->pid == pid) {
             return pcb_act;
         }

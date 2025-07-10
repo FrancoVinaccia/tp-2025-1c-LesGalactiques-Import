@@ -46,12 +46,15 @@ extern t_list* lista_cpus;
 extern t_list* lista_procesos;
 extern t_list* lista_ios;
 
+extern int cant_cpus;
+
 typedef struct {
     char* nombre;
     int socket_cpu_dispatch;
     int socket_cpu_interrupt;
     bool esta_ocupada;
     uint32_t pid_ejecutado;
+    pthread_mutex_t mutex_cpu;
 } t_cpus;
 
 typedef struct {
