@@ -345,7 +345,6 @@ t_pcb_kernel* obtener_proceso_fifo() {
     }
 
     t_pcb_kernel* pcb_actual = list_remove(cola_ready, 0);
-    log_error(LOGGER_KERNEL, "PID DEL PROCESO COLA FIFO: %d", pcb_actual->pid);
     pthread_mutex_unlock(&mutex_cola_ready);
 
     return pcb_actual;

@@ -1,5 +1,7 @@
 #include "include/gestor.h"
 
+int aux_io = 0;
+
 void init_proc(char* path, int tamanio) {
     t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
 
@@ -74,7 +76,7 @@ void exit_proc(uint32_t pid) {
 }
 
 void syscall_io(t_syscall_io* pcb_io) {
-    t_io* io = obtener_io(pcb_io->nombre_io);
+    t_io* io = obtener_io_para_ejecutar(pcb_io->nombre_io);
 
     if(io == NULL) {
         log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
@@ -110,15 +112,42 @@ void syscall_io(t_syscall_io* pcb_io) {
         free(pcb_io);
     }
 }
-
-t_io* obtener_io(char* nombre) {
+ 
+t_io* obtener_io(char* nombre, int socket) {
     for(int i=0; i < list_size(lista_ios); i++) {
         t_io* io_act = list_get(lista_ios, i);
-        if(strcmp(io_act->nombre, nombre) == 0) {
+        if(strcmp(io_act->nombre, nombre) == 0 && io_act->socket == socket) {
             return io_act;
         }
     }
     return NULL;
+}
+
+t_io* obtener_io_para_ejecutar(char* nombre) {
+    t_list* ios_mismo_nombre = list_create();
+
+    // Filtramos todas las IOs que tengan el nombre buscado
+    for(int i = 0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(strcmp(io->nombre, nombre) == 0) {
+            list_add(ios_mismo_nombre, io);
+        }
+    }
+
+    if(list_is_empty(ios_mismo_nombre)) {
+        list_destroy(ios_mismo_nombre);
+        return NULL;
+    }
+
+    if(aux_io + 1 >= list_size(ios_mismo_nombre)) {
+        aux_io = 0;
+    } else {
+        aux_io ++;
+    }
+
+    t_io* io_retornar = list_get(ios_mismo_nombre, aux_io);
+    list_destroy(ios_mismo_nombre);
+    return io_retornar;
 }
 
 t_pcb_kernel* obtener_proceso(uint32_t pid) {

@@ -528,7 +528,7 @@ void* procesar_conexion_io(void* void_args) {
             case FIN_IO:
                 t_proceso_levantado* pcb_levantado = recibir_proceso_levantado(socket_cliente);
 
-                t_io* io = obtener_io(pcb_levantado->nombre_io);
+                t_io* io = obtener_io(pcb_levantado->nombre_io, socket_cliente);
 
                 manejar_fin_io(pcb_levantado->pid, io);
 
