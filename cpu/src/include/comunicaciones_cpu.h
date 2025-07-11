@@ -21,5 +21,6 @@ void recibir_handshake_memoria(int);
 void pedir_marco(uint32_t, t_direccion_logica*);
 void pedir_contenido(uint32_t, uint32_t);
 void enviar_tlb_memoria(t_entrada_cache*);
+void enviar_write_mem(uint32_t, int, char*);
 
 #endif //COMUNICACIONES_H_

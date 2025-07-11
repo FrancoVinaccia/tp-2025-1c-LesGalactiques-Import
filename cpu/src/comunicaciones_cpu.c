@@ -326,3 +326,28 @@ void enviar_tlb_memoria(t_entrada_cache* entrada_cache) {
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_write_mem(uint32_t pid, int marco, char* contenido) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(WRITE_MEM);
+
+    int tam_contenido = strlen(contenido) + 1;
+    paquete->buffer->size = sizeof(int) * 2 + tam_contenido + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &pid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &marco, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &tam_contenido, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, contenido, tam_contenido);
+
+    if (enviar_paquete(paquete, socket_memoria) == -1) {
+        log_error(LOGGER_CPU, "Error al enviar la entrada de TLB a memoria");
+    }
+    eliminar_paquete(paquete);
+}

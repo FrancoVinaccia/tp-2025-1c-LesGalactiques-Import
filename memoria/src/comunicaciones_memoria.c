@@ -154,6 +154,39 @@ t_tlb_a_actualizar* deserializar_tlb(t_buffer* buffer) {
     return tlb;
 }
 
+t_write_mem* recibir_write_mem(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_write_mem* write_mem = deserializar_write_mem(paquete->buffer);
+    eliminar_paquete(paquete);
+    return write_mem;
+}
+
+t_write_mem* deserializar_write_mem(t_buffer* buffer) {
+    t_write_mem* write_mem = malloc(sizeof(t_write_mem));
+    if(!write_mem) {
+        log_error(LOGGER_MEMORIA, "Error al asignar espacio al write_mem");
+        return NULL;
+    }
+
+    void* stream = buffer->stream;
+    int desplazamiento = 0;
+
+    memcpy(&write_mem->pid, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&write_mem->marco, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    int tam_contenido;
+    memcpy(&tam_contenido, stream + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    write_mem->contenido = malloc(tam_contenido);
+    memcpy(write_mem->contenido, stream + desplazamiento, tam_contenido);
+
+    return write_mem;
+}
+
 void enviar_handshake_memoria(int socket, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     paquete->buffer->size = sizeof(int) * 3;

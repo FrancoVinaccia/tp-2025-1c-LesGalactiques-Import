@@ -191,6 +191,16 @@ void logear_y_sumar_pc(t_pcb_cpu* pcb, t_instruccion* inst) {
 void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
     t_direccion_logica* direccion_logica = calcular_direccion_logica(inst->param1);
 
+    bool encontro_cache = false;
+    int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
+    if(posicion_cache == -1) {
+        if(ENTRADAS_CACHE > 0) {
+            posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, inst->param2, true);
+        }
+    } else {
+        encontro_cache = true;
+    }
+
     int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
     if(marco == -1) { //tlb miss
         pedir_marco(pcb->pid, direccion_logica);
@@ -198,30 +208,30 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         sem_wait(&sem_marco);
         marco = marco_recibido;
 
-        agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+        if(ENTRADAS_TLB > 0) {
+            agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+        }
     }
 
     log_warning(LOGGER_CPU, "PID: <%d> - OBTENER MARCO - Página: <%d> - Marco: <%d>", pcb->pid, direccion_logica->nro_pag, marco);
+    
+    char* contenido = strdup(inst->param2);
+    if(ENTRADAS_CACHE > 0) {
+        t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);
+        if(encontro_cache) {
+            entrada_cache->bit_modificado = 1;
+            entrada_cache->contenido = contenido;
+        }
+        list_replace(cache, posicion_cache, entrada_cache);
+        modifico_cache = true;
 
-    bool encontro_cache = false;
-    int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
-    if(posicion_cache == -1) {
-        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, inst->param2, true);
+        log_warning(LOGGER_CPU, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>", 
+                    pcb->pid, marco, entrada_cache->contenido);
     } else {
-        encontro_cache = true;
-    }
-    
-    t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);
-    if(encontro_cache) {
-        entrada_cache->bit_modificado = 1;
-        entrada_cache->contenido = strdup(inst->param2);
-    }
-    list_replace(cache, posicion_cache, entrada_cache);
-    
-    log_warning(LOGGER_CPU, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>", 
-                pcb->pid, marco, entrada_cache->contenido);
-
-    modifico_cache = true;
+        enviar_write_mem(pcb->pid, marco, contenido);
+        log_warning(LOGGER_CPU, "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>", 
+            pcb->pid, marco, contenido);
+    }    
 }
 
 // Inst -> param1 = direccion logica y param2 = tamanio de lo que se quiere leer
@@ -230,6 +240,20 @@ void write_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
 void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
     t_direccion_logica* direccion_logica = calcular_direccion_logica(inst->param1);
 
+    char* contenido;
+    int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
+    if(posicion_cache == -1) {
+        pedir_contenido(pcb->pid, direccion_logica->nro_pag);
+
+        sem_wait(&sem_contenido);
+        contenido = strdup(contenido_recibido);
+        free(contenido_recibido);
+
+        if(ENTRADAS_CACHE > 0) {
+            posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido, false);
+        }
+    }
+
     int marco = buscar_en_tlb(pcb->pid, direccion_logica->nro_pag);
     if(marco == -1) { //tlb miss
         pedir_marco(pcb->pid, direccion_logica);
@@ -237,26 +261,22 @@ void read_mem(t_pcb_cpu* pcb, t_instruccion* inst) {
         sem_wait(&sem_marco);
         uint32_t marco = marco_recibido;
 
-        agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+        if(ENTRADAS_TLB > 0) {
+            agregar_a_tlb(pcb->pid, direccion_logica->nro_pag, marco);
+        }
     }
 
     log_warning(LOGGER_CPU, "PID: <%d> - OBTENER MARCO - Página: <%d> - Marco: <%d>", pcb->pid, direccion_logica->nro_pag, marco);
 
-    int posicion_cache = buscar_en_cache(pcb->pid, direccion_logica->nro_pag);
-    if(posicion_cache == -1) {
-        pedir_contenido(pcb->pid, direccion_logica->nro_pag);
-
-        sem_wait(&sem_contenido);
-        char* contenido = strdup(contenido_recibido);
-        free(contenido_recibido);
-
-        posicion_cache = agregar_a_cache(pcb->pid, direccion_logica->nro_pag, contenido, false);
+    if(ENTRADAS_CACHE > 0) {
+        t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);
+    
+        log_warning(LOGGER_CPU, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>", 
+                    pcb->pid, marco, entrada_cache->contenido);
+    } else {
+        log_warning(LOGGER_CPU, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>", 
+            pcb->pid, marco, contenido);
     }
-
-    t_entrada_cache* entrada_cache = list_get(cache, posicion_cache);
-
-    log_warning(LOGGER_CPU, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>", 
-                pcb->pid, marco, entrada_cache->contenido);
 }
 
 t_direccion_logica* calcular_direccion_logica(char* dir_logica) {

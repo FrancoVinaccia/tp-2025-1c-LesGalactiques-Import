@@ -11,6 +11,8 @@ t_pedido_contenido* recibir_pedido_contenido(int);
 t_pedido_contenido* deserializar_pedido_contenido(t_buffer*);
 t_tlb_a_actualizar* recibir_tlb(int);
 t_tlb_a_actualizar* deserializar_tlb(t_buffer*);
+t_write_mem* recibir_write_mem(int);
+t_write_mem* deserializar_write_mem(t_buffer*);
 void enviar_instruccion(int, t_instruccion_memoria*, op_code);
 void enviar_handshake_memoria(int, op_code);
 void enviar_marco(int, uint32_t);

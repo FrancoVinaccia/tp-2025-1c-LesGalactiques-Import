@@ -479,7 +479,7 @@ void* procesar_conexion_interrupt(void* void_args) {
                 if(list_size(lista_cpus) == cant_cpus) {
                     sem_post(&sem_cpu);
                 }
-                break;        
+                break;           
 
             case DEVOLVER_CONTROL_KERNEL:
                 t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)

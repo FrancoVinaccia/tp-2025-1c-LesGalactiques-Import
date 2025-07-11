@@ -83,6 +83,12 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
+    int marco;
+    char* contenido;
+} t_write_mem;
+
+typedef struct {
+    uint32_t pid;
     uint32_t nro_pagina;
     uint32_t marco_en_swap;
 } t_entrada_swap;
