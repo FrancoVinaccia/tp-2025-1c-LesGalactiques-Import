@@ -322,6 +322,27 @@ void* procesar_conexion_memoria(void* void_args) {
                 free(tlb->contenido);
                 free(tlb);
                 break;
+
+            case WRITE_MEM:
+                t_write_mem* write_mem = recibir_write_mem(socket_cliente);
+                log_info(LOGGER_MEMORIA, "Se recibio un WRITE_MEM para el marco %d", write_mem->marco);
+
+                pthread_mutex_lock(&mutex_memoria);
+
+                t_frame* frame = list_get(frames_memoria, marco);
+                if (!frame) {
+                    log_error(LOGGER_MEMORIA, "No se encontró el frame asociado al marco %d", marco);
+                    break;
+                }
+
+                void* inicio_pagina = memoria_usuario + frame->inicio;
+
+                memcpy(inicio_pagina, write_mem->contenido, TAM_PAGINA);
+                pthread_mutex_unlock(&mutex_memoria);
+
+                free(write_mem->contenido);
+                free(write_mem);
+                break;
                 
             default:
                 log_warning(LOGGER_MEMORIA, "Codigo de operacion desconocido (Servidor): %d", cod);

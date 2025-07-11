@@ -219,6 +219,8 @@ void inicializar_memoria_usuario() {
         frame->inicio = i * TAM_PAGINA;
         frame->fin = frame->inicio + TAM_PAGINA - 1;
         frame->ocupado = false;
+        frame->pid = UINT32_MAX;
+        frame->nro_pag = UINT32_MAX;
         list_add(frames_memoria, frame);
     }
     frames_libres = cant_frames;

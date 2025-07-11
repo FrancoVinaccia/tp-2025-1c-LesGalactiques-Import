@@ -453,19 +453,27 @@ void* procesar_conexion_interrupt(void* void_args) {
 
         switch (cod) {
             case HANDSHAKE_INTERRUPT:
+                char* nombre_cpu = recibir_nombre(socket_cliente);
+
                 sem_wait(&sem_handshake_cpu);
                 t_cpus* cpu_i = cpu_actual;                
                 
+                if(strcmp(cpu_i->nombre, nombre_cpu) != 0) {
+                    log_error(LOGGER_KERNEL, "El nombre de la CPU no coincide con el esperado. Esperado: %s, Recibido: %s", cpu_i->nombre, nombre_cpu);
+                }
+
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
 
                 log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
 
+                free(nombre_cpu);
+                
                 if(list_size(lista_cpus) == cant_cpus) {
                     sem_post(&sem_cpu);
                 }
-                break;        
+                break;           
 
             case DEVOLVER_CONTROL_KERNEL:
 
@@ -482,8 +490,7 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;
 
             default:
-                // FIXME: Interrupt recibe codigos rarisimos
-                // log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
+                log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
 
