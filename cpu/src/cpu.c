@@ -44,14 +44,15 @@ char* contenido_recibido;
 
 int main(int argc, char* argv[]) {
 
-    if(argc != 2) {
-        printf("Uso: %s [nombre_cpu] \n", argv[0]);
+    if(argc != 3) {
+        printf("Uso: %s [config] [nombre_cpu] \n", argv[0]);
         return -1;
     }
 
-    nombre_cpu = argv[1];
+    char* config = argv[1];
+    nombre_cpu = argv[2];
     
-    inicializar_config("cpu");
+    inicializar_config(config);
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
 
     iniciar_conexiones();
@@ -94,6 +95,12 @@ void iniciar_cpu() {
     pthread_mutex_init(&mutex_syscall, NULL);
     pthread_mutex_init(&mutex_respuesta, NULL);
     pthread_mutex_init(&mutex_interrupcion, NULL);
+
+    inicializar_tlb();
+    log_info(LOGGER_CPU, "Se inicializo la TLB con %d entradas", list_size(tlb));
+
+    inicializar_cache();
+    log_info(LOGGER_CPU, "Se inicializo la cache con %d entradas", list_size(cache));
 }
 
 void iniciar_conexiones() {
@@ -209,13 +216,12 @@ void manejar_comu_interrupt() {
 
             case INT_DESALOJO:
                 uint32_t pid_desalojado = recibir_pid(socket_interrupt_kernel);
-                if(pid_desalojado != pid_ejecutando) {
-                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 0);
-                } else {
+                log_warning(LOGGER_CPU, "## Llega interrupción al puerto Interrupt");
+
+                if(pid_desalojado == pid_ejecutando) {
                     pthread_mutex_lock(&mutex_interrupcion);
                     hay_interrupcion = true;
                     pthread_mutex_unlock(&mutex_interrupcion);
-                    enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 1);
                 }
                 break;
 
@@ -257,7 +263,7 @@ void manejar_comu_memoria() {
             case RTA_MARCO:
                 uint32_t marco = recibir_marco(socket_memoria);
                 marco_recibido = marco;
-                log_info(LOGGER_CPU, "Marco recibido: %d", marco);
+                log_info(LOGGER_CPU, "Marco recibido: %d", marco_recibido);
                 sem_post(&sem_marco);
                 break;
 

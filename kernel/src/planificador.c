@@ -8,6 +8,7 @@ t_list* cola_blocked;
 t_list* cola_sus_blocked;
 t_list* cola_sus_ready;
 
+pthread_mutex_t mutex_colas;
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_blocked;
@@ -18,6 +19,7 @@ pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
 
 uint32_t pid_actual = 0;
+bool hubo_desalojo = false;
 
 t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
@@ -25,6 +27,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
 
     pcb->pid = asignar_pid();
     pcb->pc = 0;
+    pcb->estado = SC;
     pcb->metricas = iniciar_metricas_proceso();
     pcb->tamanio = tamanio;
 
@@ -34,7 +37,7 @@ t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     pcb->estimacion = ESTIMACION_INICIAL;
 
     pcb->fue_desalojado = false;
-    pcb->estimacion_restante = 0;
+    pcb->estimacion_restante = ESTIMACION_INICIAL;
     
     pthread_mutex_lock(&mutex_lista_proceso);
     list_add(lista_procesos, pcb);
@@ -63,7 +66,7 @@ uint32_t asignar_pid() {
 t_list* iniciar_metricas_proceso() {
     t_list* lista = list_create();
 
-    for(int i=0; i < 6; i++) {
+    for(int i=0; i < 8; i++) {
         t_metrica* metrica = malloc(sizeof(t_metrica));
 
         t_metrica_estado* metrica_estado = malloc(sizeof(t_metrica_estado));
@@ -94,18 +97,31 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
     rta_proceso_memoria = 0;
     pthread_mutex_unlock(&mutex_mensaje);
 
-    log_warning(LOGGER_KERNEL, "SE RECIBE LA RTA = %d", mensaje_proceso);
-
     if(mensaje_proceso == 1) {
         pthread_mutex_lock(&mutex_cola_new);
-        eliminar_pcb_lista(cola_new, pcb->pid);
+        int se_removio_new = eliminar_pcb_lista(cola_new, pcb->pid);
         pthread_mutex_unlock(&mutex_cola_new);
+        
+        if(se_removio_new == 1) {
+            sale_del_estado(pcb, NEW);
+        } else {
+            pthread_mutex_lock(&mutex_cola_sus_ready);
+            int se_removio_sus = eliminar_pcb_lista(cola_sus_ready, pcb->pid);
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
+            
+            if(se_removio_sus == 1) {
+                sale_del_estado(pcb, SUSP_READY);
+            } else {
+                log_error(LOGGER_KERNEL, "No se pudo eliminar el PCB del estado NEW o SUSP_READY");
+                return 0;
+            }
+        }
 
-        sale_del_estado(pcb, NEW);
+        log_info(LOGGER_KERNEL, "El proceso %d se inicializo correctamente", pcb->pid);
 
         mover_a_ready(pcb);
         // if(SRT) { if (cpus_ocupadas) {....}}
-        manejar_srt(pcb);
+        // manejar_srt(pcb);
         return 1;
     } else {
         return 0;
@@ -119,46 +135,55 @@ void mover_a_ready(t_pcb_kernel* pcb) {
 
     entra_a_nuevo_estado(pcb, READY);
 
-    log_info(LOGGER_KERNEL, "Proceso %d movido a READY", pcb->pid);
+    if(!hubo_desalojo) manejar_srt(pcb);
 }
 
-void eliminar_pcb_lista(t_list *lista, uint32_t pid) {
+int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
     for(int i=0; i < list_size(lista); i++) {
         t_pcb_kernel* pcb_actual = list_get(lista, i);
         if(pcb_actual->pid == pid){
             list_remove(lista, i);
-            return;
+            return 1;
         }
     }
+    
+    return 0;
 }
 
 void intentar_mover_a_execute() {
-    pthread_mutex_lock(&mutex_lista_cpus);
-    t_cpus* cpu_libre = obtener_cpu_libre();
-    pthread_mutex_unlock(&mutex_lista_cpus);
+    for(int i = 0; i < cant_cpus; i++) {
+        t_cpus* cpu_libre = list_get(lista_cpus, i);
+        pthread_mutex_lock(&cpu_libre->mutex_cpu);
+        
+        if(cpu_libre->esta_ocupada) {
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            continue;
+        }
 
-    if(cpu_libre == NULL) {
-        log_info(LOGGER_KERNEL, "CPUs ocupadas, no se puede mover un proceso a EXECUTE");
-        return;
+        pthread_mutex_lock(&mutex_colas);
+        if(verificar_colas()) {
+            log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
+            log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
+            esperando_fin_io = true;
+            pthread_mutex_unlock(&mutex_colas);
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            sem_wait(&sem_io);
+            return;
+        }
+        pthread_mutex_unlock(&mutex_colas);
+
+        t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
+        if (pcb == NULL) {
+            pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+            log_warning(LOGGER_KERNEL, "No hay procesos en READY para mover a EXECUTE");
+            return;
+        }
+
+        ejecutar_proceso(cpu_libre, pcb);
+        pthread_mutex_unlock(&cpu_libre->mutex_cpu);  // 🔐 Unlock solo después de marcarla como ocupada
     }
-
-    if(verificar_colas()) {
-        log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
-        log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
-        esperando_fin_io = true;
-        sem_wait(&sem_io);
-    }
-
-    t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
-    if(pcb == NULL) {
-        log_warning(LOGGER_KERNEL, "\nNo hay procesos en READY para mover a EXECUTE");
-        log_warning(LOGGER_KERNEL, "Se termina la ejecucion del programa");
-        terminar_kernel();
-        return;
-    }
-
-    ejecutar_proceso(cpu_libre, pcb);
 }
+
 
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
@@ -188,24 +213,19 @@ t_pcb_kernel* obtener_proceso_por_algoritmo() {
 }
 
 void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
-    pthread_mutex_lock(&mutex_cola_ready);
-    eliminar_pcb_lista(cola_ready, pcb->pid);
-    pthread_mutex_unlock(&mutex_cola_ready);
-
     sale_del_estado(pcb, READY);
 
     pthread_mutex_lock(&mutex_cola_exec);
     list_add(cola_exec, pcb);
     pthread_mutex_unlock(&mutex_cola_exec);
 
-    pthread_mutex_lock(&mutex_lista_cpus);
     modificar_estado_cpu(cpu_libre, pcb->pid);
-    pthread_mutex_unlock(&mutex_lista_cpus);
 
     enviar_proceso_cpu(cpu_libre->socket_cpu_dispatch, pcb);
 
     entra_a_nuevo_estado(pcb, EXEC);
     log_warning(LOGGER_KERNEL, "El proceso %d se ejecuta en la cpu %s", pcb->pid, cpu_libre->nombre);
+    
 }
 
 void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
@@ -234,10 +254,11 @@ void marcar_cpu_libre(int socket_cliente) {
 }
 
 // ALGORITMO COLA NEW
-void intentar_inicializar_proceso_new() {
+int intentar_inicializar_proceso_new() {
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
+    log_warning(LOGGER_KERNEL, "Se esta tratando de inicializar un proceso en NEW o SUS_READY");
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
 
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
@@ -245,7 +266,7 @@ void intentar_inicializar_proceso_new() {
             log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
             pthread_mutex_unlock(&mutex_cola_new);
             pthread_mutex_unlock(&mutex_cola_sus_ready);
-            return;
+            return -1;
         }
 
         pthread_mutex_unlock(&mutex_cola_new);
@@ -256,16 +277,20 @@ void intentar_inicializar_proceso_new() {
         }
 
         if(esperando_fin_io) {
+            log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
             esperando_fin_io = false;
             sem_post(&sem_io);
+            return -1;
         } else {
             intentar_mover_a_execute();
+            return 1;
         }
 
     } else {
         pthread_mutex_unlock(&mutex_cola_new);
         pthread_mutex_unlock(&mutex_cola_sus_ready);
         intentar_mover_a_execute();
+        return 1;
     }
 
 }
@@ -273,9 +298,11 @@ void intentar_inicializar_proceso_new() {
 t_pcb_kernel* obtener_proceso_new() {
     if (strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
         if(list_size(cola_sus_ready) > 0) {
-            return list_remove(cola_sus_ready, 0);
+            log_info(LOGGER_KERNEL, "SUS");
+            return list_get(cola_sus_ready, 0);
         } else if (list_size(cola_new) > 0) {
-            return list_remove(cola_new, 0);
+            log_info(LOGGER_KERNEL, "NEW");
+            return list_get(cola_new, 0);
         }
     } else if(strcmp(ALGORITMO_COLA_NEW, "PMCP") == 0) {
         return obtener_proceso_pmcp();
@@ -288,8 +315,8 @@ t_pcb_kernel* obtener_proceso_pmcp() {
     uint32_t tam_minimo = UINT32_MAX;
 
     if(list_size(cola_sus_ready) > 0) {
-        for(int i=0; i < list_size(cola_sus_blocked); i++) {
-            t_pcb_kernel* pcb_actual = list_get(cola_sus_blocked, i);
+        for(int i=0; i < list_size(cola_sus_ready); i++) {
+            t_pcb_kernel* pcb_actual = list_get(cola_sus_ready, i);
             if(pcb_actual->tamanio < tam_minimo) {
                 pcb_a_inicializar = pcb_actual;
                 tam_minimo = pcb_actual->tamanio;
@@ -314,6 +341,7 @@ t_pcb_kernel* obtener_proceso_fifo() {
 
     if(list_size(cola_ready) == 0) {
         pthread_mutex_unlock(&mutex_cola_ready);
+        log_warning(LOGGER_KERNEL, "No hay procesos en ready");
         return NULL;
     }
 
@@ -372,54 +400,83 @@ uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estim
 }
 
 void manejar_srt(t_pcb_kernel* pcb_entrante) {
-    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
-        pthread_mutex_lock(&mutex_lista_cpus);
-        t_cpus* cpu_libre = obtener_cpu_libre();
-        pthread_mutex_unlock(&mutex_lista_cpus);
+    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") != 0) return;
+
+    pthread_mutex_lock(&mutex_lista_cpus);
+    t_cpus* cpu_libre = obtener_cpu_libre();
+    pthread_mutex_unlock(&mutex_lista_cpus);
+    
+    if(cpu_libre != NULL) {
+        return;
+    }
+
+    // Calcular nueva estimación para el proceso entrante
+    uint32_t estimacion_proceso_entrante = calcular_estimacion_proxima(
+        pcb_entrante->tiempo_ejecucion_anterior,
+        pcb_entrante->estimacion
+    );
+
+    log_info(LOGGER_KERNEL, "SRT: Proceso entrante PID %d - Estimación: %u",
+             pcb_entrante->pid, estimacion_proceso_entrante);
+
+    pthread_mutex_lock(&mutex_cola_exec);
+    bool desalojo_necesario = false;
+    t_pcb_kernel* pcb_a_desalojar = NULL;
+    uint32_t mayor_estimacion = estimacion_proceso_entrante;
+
+    // FIXME: SOY PUTOOOOOOOOOOOOOOOOOOOOOO
+    // Buscar el proceso en EXEC con la mayor estimación restante
+    for(int i = 0; i < list_size(cola_exec); i++) {
+        t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
+        t_metrica_tiempo* metrica = list_get(pcb_actual->metricas, EXEC);
         
-        if(cpu_libre) return;
-
-        uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
-
-        pthread_mutex_lock(&mutex_cola_exec);
-        for(int i=0; i < list_size(cola_exec); i++) {
-            t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
-
-            t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
-            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
-
-            uint32_t estimacion_restante;
-            if(pcb_actual->estimacion_restante > 0) {
-                estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecucion;
-            } else {
-                estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
-            }
-
-            if(estimacion_restante > estimacion_proceso_nuevo) {
-                eliminar_pcb_lista(cola_exec, pcb_actual->pid);
-                pcb_actual->fue_desalojado = true;
-                pcb_actual->estimacion_restante = estimacion_restante;
-                sale_del_estado(pcb_actual, EXEC);
-                pthread_mutex_unlock(&mutex_cola_exec);
-
-                t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
-
-                sem_wait(&sem_interrupcion);
-
-                int rta = rta_interrupcion;
-                rta_interrupcion = 0;
-
-                if(rta != 1) {
-                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
-                    return;
-                }
-
-                ejecutar_proceso(cpu_liberada, pcb_entrante);
-                
-                return;
-            }            
+        // Calcular tiempo ejecutado en esta ráfaga
+        uint32_t tiempo_ejecutado = calcular_dif_tiempos(metrica->tiempo_inicial, obtener_tiempo_actual());
+        // Calcular estimación restante (evitando underflow)
+        int estimacion_restante;
+        if(pcb_actual->fue_desalojado) {
+            estimacion_restante = pcb_actual->estimacion_restante - tiempo_ejecutado;
+            if(estimacion_restante < 0) estimacion_restante = 0;
+        } else {
+            estimacion_restante = pcb_actual->estimacion - tiempo_ejecutado;
+            if(estimacion_restante < 0) estimacion_restante = 0;
         }
+
+        // log_info(LOGGER_KERNEL, "SRT: Proceso en EXEC PID %d - Estimación Restante: %d",
+        //          pcb_actual->pid, estimacion_restante);
+
+        // SRT: Desalojar si encontramos un proceso con mayor estimación restante
+        if(estimacion_restante > mayor_estimacion) {
+            desalojo_necesario = true;
+            mayor_estimacion = estimacion_restante;
+            pcb_a_desalojar = pcb_actual;
+        }
+    }
+
+    if(desalojo_necesario && pcb_a_desalojar) {
+        // log_info(LOGGER_KERNEL, "SRT: Desalojando PID %d (estim: %u) por PID %d (estim: %u)",
+        //          pcb_a_desalojar->pid, mayor_estimacion, pcb_entrante->pid, estimacion_proceso_entrante);
+
+        pcb_a_desalojar->estimacion_restante = mayor_estimacion;
+        pcb_a_desalojar->fue_desalojado = true;
+
+        eliminar_pcb_lista(cola_exec, pcb_a_desalojar->pid);
+        sale_del_estado(pcb_a_desalojar, EXEC);
         pthread_mutex_unlock(&mutex_cola_exec);
+
+        t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_a_desalojar->pid);
+
+        sem_wait(&sem_interrupcion);
+        if(rta_interrupcion != 1) {
+            log_error(LOGGER_KERNEL, "Error al desalojar PID %d", pcb_a_desalojar->pid);
+            return;
+        }
+
+        log_info(LOGGER_KERNEL, "SRT: Ejecutando proceso entrante PID %d", pcb_entrante->pid);
+        ejecutar_proceso(cpu_liberada, pcb_entrante);
+    } else {
+        pthread_mutex_unlock(&mutex_cola_exec);
+        log_info(LOGGER_KERNEL, "SRT: No se requiere desalojo");
     }
 }
 
@@ -458,6 +515,9 @@ void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
 
     metrica->metrica_estado->cant_entradas++;
     metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
+
+    log_warning(LOGGER_KERNEL, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_a_string(pcb->estado), estado_a_string(estado));
+    pcb->estado = estado;
 }
 
 void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
@@ -468,11 +528,10 @@ void sale_del_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_tiempo->tiempo_total += dif;
 
     if(estado == EXEC) {
-        if(pcb->fue_desalojado) {
-            return;
+        if(!pcb->fue_desalojado) {
+            pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
+            pcb->tiempo_ejecucion_anterior = dif;
         }
-        pcb->estimacion = calcular_estimacion_proxima(dif, pcb->estimacion);
-        pcb->tiempo_ejecucion_anterior = dif;
     }
 }
 

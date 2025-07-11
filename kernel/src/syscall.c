@@ -1,5 +1,7 @@
 #include "include/gestor.h"
 
+int aux_io = 0;
+
 void init_proc(char* path, int tamanio) {
     t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
 
@@ -28,6 +30,31 @@ void exit_proc(uint32_t pid) {
         return;
     }
 
+    entra_a_nuevo_estado(pcb, EXIT);
+
+    t_metrica* metrica_new = list_get(pcb->metricas, NEW);
+    t_metrica* metrica_ready = list_get(pcb->metricas, READY);
+    t_metrica* metrica_exec = list_get(pcb->metricas, EXEC);
+    t_metrica* metrica_blocked = list_get(pcb->metricas, BLOCKED);
+    t_metrica* metrica_susp_ready = list_get(pcb->metricas, SUSP_READY);
+    t_metrica* metrica_susp_blocked = list_get(pcb->metricas, SUSP_BLOCKED);
+
+    log_warning(LOGGER_KERNEL, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), EXEC (%d) (%d), BLOCKED (%d) (%d), SUS_READY (%d) (%d), SUS_BLOCKED (%d) (%d)", 
+                pid,
+                metrica_new->metrica_estado->cant_entradas,
+                metrica_new->metrica_tiempo->tiempo_total,
+                metrica_ready->metrica_estado->cant_entradas,
+                metrica_ready->metrica_tiempo->tiempo_total,
+                metrica_exec->metrica_estado->cant_entradas,
+                metrica_exec->metrica_tiempo->tiempo_total,
+                metrica_blocked->metrica_estado->cant_entradas,
+                metrica_blocked->metrica_tiempo->tiempo_total,
+                metrica_susp_ready->metrica_estado->cant_entradas,
+                metrica_susp_ready->metrica_tiempo->tiempo_total,
+                metrica_susp_blocked->metrica_estado->cant_entradas,
+                metrica_susp_blocked->metrica_tiempo->tiempo_total
+    );
+
     limpiar_proceso(pcb);
 
     pthread_mutex_unlock(&mutex_lista_proceso);
@@ -38,7 +65,7 @@ void exit_proc(uint32_t pid) {
 
     pthread_mutex_lock(&mutex_mensaje); 
     if(rta_liberar_espacio == 1) {
-        log_info(LOGGER_KERNEL, "Proceso %d finalizado correctamente", pid);
+        log_info(LOGGER_KERNEL, "## (<%d>) - Finaliza el proceso", pid);
     } else {
         log_error(LOGGER_KERNEL, "Error al finalizar el proceso %d", pid);
     }
@@ -49,7 +76,7 @@ void exit_proc(uint32_t pid) {
 }
 
 void syscall_io(t_syscall_io* pcb_io) {
-    t_io* io = obtener_io(pcb_io->nombre_io);
+    t_io* io = obtener_io_para_ejecutar(pcb_io->nombre_io);
 
     if(io == NULL) {
         log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
@@ -61,6 +88,11 @@ void syscall_io(t_syscall_io* pcb_io) {
 
     if(io->esta_ocupada) {
         list_add(io->bloqueados, pcb_io);
+        
+        pthread_mutex_lock(&mutex_cola_blocked);
+        list_add(cola_blocked, pcb);
+        pthread_mutex_unlock(&mutex_cola_blocked);
+
         entra_a_nuevo_estado(pcb, BLOCKED);
         log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", pcb_io->nombre_io);
     } else {
@@ -74,26 +106,53 @@ void syscall_io(t_syscall_io* pcb_io) {
         entra_a_nuevo_estado(pcb, BLOCKED);
 
         empezar_contador_suspension(pcb_io->pid, io->nombre);
-        log_info(LOGGER_KERNEL, "Se va a mimir");
+        log_warning(LOGGER_KERNEL, "## (<%d>) - Bloqueado por IO: <%s>", pcb_io->pid, io->nombre);
         
         free(pcb_io->nombre_io);
         free(pcb_io);
     }
 }
-
-t_io* obtener_io(char* nombre) {
+ 
+t_io* obtener_io(char* nombre, int socket) {
     for(int i=0; i < list_size(lista_ios); i++) {
         t_io* io_act = list_get(lista_ios, i);
-        if(strcmp(io_act->nombre, nombre) == 0) {
+        if(strcmp(io_act->nombre, nombre) == 0 && io_act->socket == socket) {
             return io_act;
         }
     }
     return NULL;
 }
 
+t_io* obtener_io_para_ejecutar(char* nombre) {
+    t_list* ios_mismo_nombre = list_create();
+
+    // Filtramos todas las IOs que tengan el nombre buscado
+    for(int i = 0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(strcmp(io->nombre, nombre) == 0) {
+            list_add(ios_mismo_nombre, io);
+        }
+    }
+
+    if(list_is_empty(ios_mismo_nombre)) {
+        list_destroy(ios_mismo_nombre);
+        return NULL;
+    }
+
+    if(aux_io + 1 >= list_size(ios_mismo_nombre)) {
+        aux_io = 0;
+    } else {
+        aux_io ++;
+    }
+
+    t_io* io_retornar = list_get(ios_mismo_nombre, aux_io);
+    list_destroy(ios_mismo_nombre);
+    return io_retornar;
+}
+
 t_pcb_kernel* obtener_proceso(uint32_t pid) {
     for(int i=0; i < list_size(lista_procesos); i++) {
-        t_pcb_kernel* pcb_act = list_get(lista_procesos, i);
+        t_pcb_kernel* pcb_act = list_get(lista_procesos, i);        
         if(pcb_act->pid == pid) {
             return pcb_act;
         }
@@ -172,11 +231,12 @@ void mover_a_suspend_blocked(uint32_t pid){
     }
 }
 
-void manejar_fin_io(uint32_t pid, t_io* io) {
+int manejar_fin_io(uint32_t pid, t_io* io) {
     for(int i=0; i < list_size(cola_sus_blocked); i++){
 
         t_pcb_kernel* pcb = list_get(cola_sus_blocked, i);
         if(pcb->pid == pid) {
+            
             list_remove(cola_sus_blocked, i);
 
             sale_del_estado(pcb, SUSP_BLOCKED);
@@ -188,9 +248,7 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
 
             ejecutar_io_pcb_bloqueado(io);
 
-            intentar_inicializar_proceso_new();
-
-            return;
+            return intentar_inicializar_proceso_new();
         }
     }
     
@@ -203,11 +261,9 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
             sale_del_estado(pcb, BLOCKED);
     
             list_add(cola_ready, pcb);
-    
-            entra_a_nuevo_estado(pcb, READY);
-            // if(SRT) { if (cpus_ocupadas) {....}}
-            manejar_srt(pcb);
-
+            
+            mover_a_ready(pcb);
+            
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
             ejecutar_io_pcb_bloqueado(io);
@@ -217,9 +273,11 @@ void manejar_fin_io(uint32_t pid, t_io* io) {
                 sem_post(&sem_io);
             }
         
-            return;
+            return -1;
         }
     }
+
+    return -1;
 }
 
 // VER SI FINALIZA UNA IO NO SE TIENE QUE EJCUTAR AUTOMATICAMENTE EL BLOQUEADO
@@ -252,12 +310,33 @@ void dump_memory(t_pcb_kernel* pcb) {
         mover_a_ready(pcb);
         
         // if(SRT) { if (cpus_ocupadas) {....}}
-        manejar_srt(pcb);
+        // manejar_srt(pcb);
     } else {
         rta_dump_memory = 0;
         pthread_mutex_unlock(&mutex_mensaje);
 
         log_error(LOGGER_KERNEL, "Error al realizar el dump de memoria");
         exit_proc(pcb->pid);
+    }
+}
+
+void eliminar_io(int socket) {
+    for(int i = 0; i < list_size(lista_ios); i++) {
+        t_io* io = list_get(lista_ios, i);
+        if(io->socket == socket) {
+            log_info(LOGGER_KERNEL, "Se elimina la IO %s", io->nombre);
+            if(list_size(io->bloqueados) > 0) {
+                log_warning(LOGGER_KERNEL, "La IO %s tiene procesos bloqueados, se eliminarán", io->nombre);
+                for(int j = 0; j < list_size(io->bloqueados); j++) {
+                    t_pcb_kernel* pcb_bloqueado = list_get(io->bloqueados, j);
+                    log_info(LOGGER_KERNEL, "El proceso %d se elimina por desconexión de IO", pcb_bloqueado->pid);
+                    exit_proc(pcb_bloqueado->pid);
+                }
+            }
+            list_remove(lista_ios, i);
+            free(io->nombre);
+            free(io);
+            return;
+        }
     }
 }

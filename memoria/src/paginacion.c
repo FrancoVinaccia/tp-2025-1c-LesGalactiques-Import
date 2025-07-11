@@ -24,7 +24,7 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
         }
     }
 
-    int paginas_necesarias = (int) ceil(proceso->tamanio / (double)TAM_PAGINA);
+    int paginas_necesarias = (int) ceil((double)proceso->tamanio / (double)TAM_PAGINA);
     int pagina_global = 0;  // Contador global de páginas
 
     // Ahora llenamos las entradas de cada tabla
@@ -50,6 +50,7 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
                     if (pagina_global < paginas_necesarias) {
                         entrada->marco = asignar_marco(proceso->pid, pagina_global);
                         entrada->nro_pag = pagina_global;
+                        entrada->sgte = NULL;
                         pagina_global++;
                     }
                     // Si no es necesario, se mantienen los valores por defecto (inválidos)
@@ -62,6 +63,7 @@ void asignar_tablas_proceso(t_proceso_memoria* proceso) {
 
     // Finalmente, agregamos todas las tablas al proceso
     for (int i = 0; i < CANTIDAD_NIVELES; i++) {
-        list_add_all(proceso->tabla_multinivel, tablas_por_nivel[i]);
+        t_list* tablas_nivel_actual = tablas_por_nivel[i];
+        list_add(proceso->tabla_multinivel, tablas_nivel_actual);
     }
 }

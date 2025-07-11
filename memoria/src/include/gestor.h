@@ -10,7 +10,5 @@
 #include "dump_memory.h" 
 #include "manejo_swap.h"
 
-#include <math.h>
-
  
 #endif //GESTOR_H_

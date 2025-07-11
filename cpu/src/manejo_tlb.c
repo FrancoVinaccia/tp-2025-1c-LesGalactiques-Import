@@ -6,7 +6,10 @@ bool tlb_llena = false;
 void inicializar_tlb() {
     tlb = list_create();
     for(int i=0; i < ENTRADAS_TLB; i++) {
-        list_add(tlb, NULL);
+        t_entrada_tlb* entrada = malloc(sizeof(t_entrada_tlb));
+        entrada->pid = UINT32_MAX; // Indica que no hay proceso asignado
+        entrada->nro_pag = UINT32_MAX; // Indica que no hay pagina asignada
+        list_add(tlb, entrada);
     }
 }
 
@@ -14,13 +17,13 @@ int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
     for (int i = 0; i < ENTRADAS_TLB; i++) {
         t_entrada_tlb* entrada = list_get(tlb, i);
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
-            log_info(LOGGER_CPU, "PID: %d - TLB HIT - Pagina: %d", pid, pagina);
+            log_warning(LOGGER_CPU, "PID: <%d> - TLB HIT - Pagina: <%d>", pid, pagina);
             entrada->ultimo_acceso = time(NULL); // Revisar
             return entrada->marco;
         }
     }
     
-    log_info(LOGGER_CPU, "PID: %d - TLB MISS - Pagina: %d", pid, pagina);
+    log_warning(LOGGER_CPU, "PID: <%d> - TLB MISS - Pagina: <%d>", pid, pagina);
     return -1;
 }
 

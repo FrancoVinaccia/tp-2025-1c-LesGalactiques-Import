@@ -54,16 +54,21 @@ int rta_interrupcion;
 
 bool kernel_terminado = false;
 
+int cant_cpus = 0;
+
 int main(int argc, char* argv[]){
 
-    if(argc != 3) {
-        printf("Uso: %s [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
+    if(argc != 5) {
+        printf("Uso: %s [config] [cpus_iniciales] [archivo_pseudocodigo] [tamanio_proceso]\n", argv[0]);
         return -1;
     }
 
-    int tamanio_proceso = atoi(argv[2]);
+    char* config = argv[1];
+    cant_cpus = atoi(argv[2]);
+    char* archivo = argv[3];
+    int tamanio_proceso = atoi(argv[4]);
     
-    inicializar_config("kernel"); //el "kernel" es para caso de ejemplo
+    inicializar_config(config);
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
     iniciar_conexiones();
@@ -71,7 +76,7 @@ int main(int argc, char* argv[]){
 
     sem_wait(&sem_cpu);
 
-    t_pcb_kernel* pcb = crear_proceso(argv[1], tamanio_proceso);
+    t_pcb_kernel* pcb = crear_proceso(archivo, tamanio_proceso);
     if(inicializar_proceso(pcb) == 0) {
         log_error(LOGGER_KERNEL, "ERROR al asignar el espacio de memoria inicial");
         return -1;
@@ -127,6 +132,7 @@ void iniciar_kernel() {
     cola_sus_blocked = list_create();
     cola_sus_ready = list_create();
 
+    pthread_mutex_init(&mutex_colas, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_exec, NULL);
@@ -344,6 +350,8 @@ void* procesar_conexion_dispatch(void* void_args) {
                 cpu_d->nombre = strdup(nombre_cpu);
                 cpu_d->socket_cpu_dispatch = socket_cliente;
                 cpu_d->esta_ocupada = false;
+                pthread_mutex_init(&cpu_d->mutex_cpu, NULL);
+                
                 cpu_actual = cpu_d;
 
                 free(nombre_cpu);
@@ -353,19 +361,20 @@ void* procesar_conexion_dispatch(void* void_args) {
             // SYSCALLS
             case SYSCALL_INIT_PROC:
                 t_init_proc* init = recibir_init_proc(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <INIT_PROC>", init->pid);
+
                 eliminar_pcb_lista(cola_exec, init->pid);
 
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
-
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall init_proc");
+                pcb->fue_desalojado = false;
+                sale_del_estado(pcb, EXEC);
 
                 init_proc(init->path, init->tamanio);
                 free(init->path);
                 free(init);
 
-                sale_del_estado(pcb, EXEC);
-                resetear_estimaciones(pcb);
+                // resetear_estimaciones(pcb);
                 mover_a_ready(pcb);
                 
                 marcar_cpu_libre(socket_cliente);
@@ -374,14 +383,15 @@ void* procesar_conexion_dispatch(void* void_args) {
 
             case SYSCALL_IO:
                 t_syscall_io* io = recibir_syscall_io(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <IO %s>", io->pid, io->nombre_io);
+
                 eliminar_pcb_lista(cola_exec, io->pid);
 
                 t_pcb_kernel* pcb_io = obtener_proceso(io->pid);
                 pcb_io->pc = io->pc;
+                pcb_io->fue_desalojado = false;
+                sale_del_estado(pcb_io, EXEC);
 
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall io %s", io->nombre_io);
-
-                resetear_estimaciones(pcb_io);
                 syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
@@ -390,14 +400,15 @@ void* procesar_conexion_dispatch(void* void_args) {
 
             case SYSCALL_MEMORY_DUMP:
                 t_memory_dump* memory_dump = recibir_memory_dump(socket_cliente);
-                eliminar_pcb_lista(cola_exec, memory_dump->pid);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <DUMP_MEMORY>", memory_dump->pid);
 
+                eliminar_pcb_lista(cola_exec, memory_dump->pid);
+                
                 t_pcb_kernel* pcb_dump = obtener_proceso(memory_dump->pid);
                 pcb_dump->pc = memory_dump->pc;
+                pcb_dump->fue_desalojado = false;
+                sale_del_estado(pcb_dump, EXEC);
 
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall memory_dump");
-
-                resetear_estimaciones(pcb_dump);
                 dump_memory(pcb_dump);
 
                 free(memory_dump);
@@ -406,12 +417,15 @@ void* procesar_conexion_dispatch(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <EXIT_PROC>", pid_exit);
+
                 eliminar_pcb_lista(cola_exec, pid_exit);
 
-                log_info(LOGGER_KERNEL, "Se ejecuta la syscall exit_proc");
+                t_pcb_kernel* pcb_exit = obtener_proceso(pid_exit);
+                pcb_exit->fue_desalojado = false;
+                sale_del_estado(pcb_exit, EXEC);
 
                 marcar_cpu_libre(socket_cliente);
                 exit_proc(pid_exit);
@@ -445,22 +459,58 @@ void* procesar_conexion_interrupt(void* void_args) {
 
         switch (cod) {
             case HANDSHAKE_INTERRUPT:
+                char* nombre_cpu = recibir_nombre(socket_cliente);
+
                 sem_wait(&sem_handshake_cpu);
                 t_cpus* cpu_i = cpu_actual;                
                 
+                if(strcmp(cpu_i->nombre, nombre_cpu) != 0) {
+                    log_error(LOGGER_KERNEL, "El nombre de la CPU no coincide con el esperado. Esperado: %s, Recibido: %s", cpu_i->nombre, nombre_cpu);
+                }
+
                 cpu_i->socket_cpu_interrupt = socket_cliente;
                 cpu_actual = NULL;
                 list_add(lista_cpus, cpu_i);
 
                 log_warning(LOGGER_KERNEL, "Se creo la cpu %s con los sockets disp=%d y int=%d", cpu_i->nombre, cpu_i->socket_cpu_dispatch, cpu_i->socket_cpu_interrupt);
 
-                if(list_size(lista_cpus) == 1) {
+                free(nombre_cpu);
+                
+                if(list_size(lista_cpus) == cant_cpus) {
                     sem_post(&sem_cpu);
                 }
                 break;        
 
             case DEVOLVER_CONTROL_KERNEL:
+                t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", devolver_control->pid, ALGORITMO_PLANIFICACION);
+
+                eliminar_pcb_lista(cola_exec, devolver_control->pid);
+
+                t_pcb_kernel* pcb_devolver = obtener_proceso(devolver_control->pid);
+
+                pcb_devolver->pc = devolver_control->pc;
+                pcb_devolver->fue_desalojado = true;
+
+                t_metrica* metrica = list_get(pcb_devolver->metricas, EXEC);
+                int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+                int estimacion_restante = pcb_devolver->estimacion - tiempo_ejecucion;
+                if(estimacion_restante < 0) {
+                    pcb_devolver->estimacion_restante = 0;
+                } else {
+                    pcb_devolver->estimacion_restante = estimacion_restante;
+                }
                 
+                sale_del_estado(pcb_devolver, EXEC);
+
+                hubo_desalojo = true;
+                mover_a_ready(pcb_devolver);
+                hubo_desalojo = false;
+
+                rta_interrupcion = 1;
+                sem_post(&sem_interrupcion);
+     
+                free(devolver_control);        
                 break;
 
             case RTA_DESALOJO:
@@ -472,7 +522,6 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;
 
             default:
-                // Interrupt recibe codigos rarisimos
                 log_warning(LOGGER_KERNEL, "Codigo desconocido del Servidor KERNEL_INTERRUPT: %d", cod);
                 break;
         }
@@ -494,6 +543,7 @@ void* procesar_conexion_io(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(kernel_terminado) break;
+            eliminar_io(socket_cliente);
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -518,17 +568,16 @@ void* procesar_conexion_io(void* void_args) {
             case FIN_IO:
                 t_proceso_levantado* pcb_levantado = recibir_proceso_levantado(socket_cliente);
 
-                t_io* io = obtener_io(pcb_levantado->nombre_io);
+                log_info(LOGGER_KERNEL, "Se ha levantado el proceso %d de IO %s", pcb_levantado->pid, pcb_levantado->nombre_io);
 
-                //bool ocurrio_srt = 
+                t_io* io = obtener_io(pcb_levantado->nombre_io, socket_cliente);
+
                 manejar_fin_io(pcb_levantado->pid, io);
 
                 free(pcb_levantado->nombre_io);
                 free(pcb_levantado);
 
-                //if(!ocurrio_srt) {
-                    intentar_mover_a_execute();
-                //}
+                //if(se_llamo_mover_excecute == -1) intentar_mover_a_execute();
 
                 break;
 

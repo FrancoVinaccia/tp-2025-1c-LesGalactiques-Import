@@ -15,11 +15,8 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t pid){
 }
 
 bool hay_espacio_libre(int tamanio) {
-    int frames_necesarios = (int) ceil(tamanio / TAM_PAGINA);
-    int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1);
-
-    log_info(LOGGER_MEMORIA, "NECESITA %d frames, hay %d libres, max paginas %d", 
-             frames_necesarios, frames_libres, cant_max_paginas);
+    int frames_necesarios = (int) ceil(tamanio / (double)TAM_PAGINA);
+    int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1) * ENTRADAS_POR_TABLA;
 
     if (frames_necesarios <= frames_libres && frames_necesarios <= cant_max_paginas) {
         return true;
@@ -53,23 +50,25 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
     for(int i=0; i < list_size(frames_memoria); i++) {
         t_frame* frame = list_get(frames_memoria, i);
         if(frame->pid == pcb_a_eliminar->pid) {
-            if(!termino) {
-                list_add(lista_sus, pcb_a_eliminar);
-
+            if(!termino) {      
+                usleep(RETARDO_SWAP * 1000);  
                 meter_a_swap(pcb_a_eliminar);
-
-                log_info(LOGGER_MEMORIA, "Moviendo marco %d de PID %d a SWAP", i, pcb_a_eliminar->pid);
+                return 1;
+            } else {
+                frame->ocupado = false;
+                frame->pid = UINT32_MAX;
+                frame->nro_pag = UINT32_MAX;
+                frames_libres++;
+                log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
             }
-            frame->ocupado = false;
-            frame->pid = 0;
-            frame->nro_pag = 0;
-            frames_libres++;
-            log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
+
         }
     }
 
     if(termino) {
-        int eliminacion = eliminar_proceso(pcb_a_eliminar);
+        int eliminacion = 1;
+        // TODO: Implementar la lógica de eliminación del proceso de la lista de procesos
+        //eliminar_proceso(pcb_a_eliminar);
 
         if(eliminacion == 1) {
             log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
@@ -77,9 +76,8 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
             log_error(LOGGER_MEMORIA, "Error al eliminar el proceso");
         }
         return eliminacion;
-    } else {
-        return 1;
     }
+    return 1;
 }
 
 int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
@@ -87,6 +85,16 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
         log_error(LOGGER_MEMORIA, "Hubo problemas al obtener el proceso >:(");
         return 0;
     }
+
+    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Destruido - Métricas - Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>; Lec.Mem.: <%d>; Esc.Mem.: <%d>",
+                pcb_a_eliminar->pid,
+                pcb_a_eliminar->acceso_tabla,
+                pcb_a_eliminar->inst_solicitadas,
+                pcb_a_eliminar->bajadas_swap,
+                pcb_a_eliminar->subidas_memoria,
+                pcb_a_eliminar->lecturas,
+                pcb_a_eliminar->escrituras
+    );
 
     int se_elimino = 0;
     for(int k = 0; k < list_size(lista_procesos); k++) {
@@ -101,7 +109,7 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
             }
             list_destroy(pcb->instrucciones);
 
-            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel,0);
+            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel, 0);
             eliminar_tablas_multinivel(tabla_principal);
             list_destroy(pcb->tabla_multinivel); 
 
@@ -138,30 +146,43 @@ void eliminar_tablas_multinivel(t_tabla* tabla) {
 uint32_t obtener_marco_por_direccion(t_pedido_marco* pedido) {
     t_proceso_memoria* proceso = obtener_proceso_memoria(pedido->pid);
 
-    t_tabla* tabla_actual = list_get(proceso->tabla_multinivel, 0);
+    // Obtenes la lista de tablas del nivel 0, la tabla en ese nivel y la entrada
+    int nivel = 0;
+    t_list* nivel_actual = list_get(proceso->tabla_multinivel, 0);
+    t_tabla* tabla_actual = list_get(nivel_actual, pedido->entradas_tablas[0]);
+    t_entrada_tabla* entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[0]);
 
-    for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
-        t_entrada_tabla* entrada = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
-
-        tabla_actual = entrada->sgte;
+    while(entrada_actual->sgte != NULL) {
+        nivel++;
+        tabla_actual = entrada_actual->sgte;
+        entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
     }
 
-    t_entrada_tabla* entrada_final = list_get(tabla_actual->entradas, pedido->entradas_tablas[CANTIDAD_NIVELES - 1]);
-    return entrada_final->marco;
+    // for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
+    //     nivel_actual = list_get(proceso->tabla_multinivel, nivel);
+
+    //     tabla_actual = list_get(nivel_actual, pedido->entradas_tablas[nivel]);
+    //     t_entrada_tabla* entrada = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
+
+    //     tabla_actual = entrada->sgte;
+    //     log_info(LOGGER_MEMORIA, "Nivel actual : %d", tabla_actual->nivel);
+    // }
+
+    // t_entrada_tabla* entrada_final = list_get(tabla_actual->entradas, pedido->entradas_tablas[CANTIDAD_NIVELES - 1]);
+
+    return entrada_actual->marco;
 }
 
 uint32_t obtener_marco_pagina(t_proceso_memoria* proceso, uint32_t nro_pag){
-    for(int i=0; i < list_size(proceso->tabla_multinivel); i++) {
-        t_tabla* tabla = list_get(proceso->tabla_multinivel, i);
+    t_list* ultimo_nivel = list_get(proceso->tabla_multinivel, CANTIDAD_NIVELES - 1);
+    int nro_tabla = (int) floor(nro_pag / ENTRADAS_POR_TABLA);
+    int nro_entrada = nro_pag % ENTRADAS_POR_TABLA;
 
-        if(tabla->nivel != CANTIDAD_NIVELES -1) continue;
-
-        for(int j=0; j < list_size(tabla->entradas); j++) {
-            t_entrada_tabla* entrada = list_get(tabla->entradas, j);
-            if(entrada->nro_pag == nro_pag) {
-                return entrada->marco;
-            }
-        }
+    t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
+    t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, nro_entrada);
+    if(entrada->nro_pag == nro_pag) {
+        proceso->acceso_tabla += CANTIDAD_NIVELES;
+        return entrada->marco;
     }
 
     return UINT32_MAX;
@@ -176,6 +197,10 @@ void* obtener_contenido_pagina(t_proceso_memoria* proceso, uint32_t nro_pag) {
 
     void* contenido = malloc(TAM_PAGINA);
     memcpy(contenido, inicio_pagina, TAM_PAGINA);
+
+    log_warning(LOGGER_MEMORIA, "## PID: <%d> - <Lectura> - Dir. Física: <%d> - Tamaño: <%d>", proceso->pid, marco, TAM_PAGINA);
+    proceso->lecturas++;
+
     return contenido;
 }
 
@@ -217,7 +242,9 @@ void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
 
     void* inicio_pagina = memoria_usuario + frame->inicio;
 
+    // TODO: Verificar si son iguales, y si lo son haces un return
     memcpy(inicio_pagina, tlb->contenido, TAM_PAGINA);
 
-    log_info(LOGGER_MEMORIA, "Contenido actualizado para PID %d, Página %d (Marco %d)", tlb->pid, tlb->nro_pag, marco);
+    log_info(LOGGER_MEMORIA, "## PID: <%d> - <Escritura> - Dir. Física: <%d> - Tamaño: <%d>", tlb->pid, marco, TAM_PAGINA);
+    proceso->escrituras++;
 }

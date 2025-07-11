@@ -22,6 +22,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <sys/time.h>
+#include <math.h>
 
 /**
 * @brief Imprime un saludo por consola
@@ -95,13 +96,17 @@ typedef struct {
 } t_paquete;
 
 typedef enum {
+    SC,
     NEW,
     READY,
     EXEC,
     BLOCKED,
     SUSP_READY,
-    SUSP_BLOCKED
+    SUSP_BLOCKED,
+    EXIT
 } t_estado;
+
+char* estado_a_string(t_estado);
 
 // Funciones Conexiones
 int iniciar_servidor(char*, t_log* , char* , char* );

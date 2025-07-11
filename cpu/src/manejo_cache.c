@@ -7,32 +7,37 @@ int posicion_clock = 0;
 void inicializar_cache() {
     cache = list_create();
     for(int i = 0; i < ENTRADAS_CACHE; i++) {
-        list_add(cache, NULL);
+        t_entrada_cache* entrada = malloc(sizeof(t_entrada_cache));
+        entrada->pid = UINT32_MAX; // Indica que no hay proceso asignado
+        entrada->nro_pag = UINT32_MAX; // Indica que no hay pagina asign
+        entrada->contenido = NULL;
+        list_add(cache, entrada);
     }
 }
 
 int buscar_en_cache(uint32_t pid, uint32_t pagina) {
-    usleep(RETARDO_CACHE * 1000);
 
     for (int i = 0; i < ENTRADAS_CACHE; i++) {
         t_entrada_cache* entrada = list_get(cache , i);
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
-            log_info(LOGGER_CPU, "PID: %d - CACHE HIT - Pagina: %d", pid, pagina);
+            log_warning(LOGGER_CPU, "PID: <%d> - CACHE HIT - Pagina: <%d>", pid, pagina);
             entrada->bit_uso = 1;
             return i;
         }
     }
     
-    log_info(LOGGER_CPU, "PID: %d - CACHE MISS - Pagina: %d", pid, pagina);
+    log_warning(LOGGER_CPU, "PID: <%d> - CACHE MISS - Pagina: <%d>", pid, pagina);
     return -1;
 }
 
-int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
+int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido, bool escritura) {
+    log_info(LOGGER_CPU, "Agregando a cache: PID: %d, Pagina: %d, Contenido: %s", pid, pagina, contenido);
     if(!cache_llena) {
-        usleep(RETARDO_CACHE * 1000);
+        log_info(LOGGER_CPU, "La cache no se encuentra llena");
+        
         for (int i = 0; i < ENTRADAS_CACHE; i++) {
             t_entrada_cache* entrada = list_get(cache, i);
-            if (entrada == NULL) {
+            if (entrada->pid == UINT32_MAX) { 
                 t_entrada_cache* nueva = malloc(sizeof(t_entrada_cache));
                 nueva->pid = pid;
                 nueva->nro_pag = pagina;
@@ -40,6 +45,7 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
                 nueva->bit_modificado = 0; // Inicialmente no modificado
                 nueva->bit_uso = 1; // Inicialmente en 1
                 list_replace_and_destroy_element(cache, i, nueva, free);
+                log_warning(LOGGER_CPU, "PID: <%d> - Cache Add - Pagina: <%d>", pid, pagina);
                 return i;
             }
         }
@@ -48,10 +54,8 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
 
     int victima;
     if (strcmp(REEMPLAZO_CACHE, "CLOCK") == 0) {
-        usleep(RETARDO_CACHE * 1000);
         victima = obtener_indice_clock();
     } else if (strcmp(REEMPLAZO_CACHE, "CLOCK-M") == 0) {
-        usleep(RETARDO_CACHE * 1000);
         victima = obtener_indice_clock_m();
     } else {
         log_error(LOGGER_CPU, "Tipo de reemplazo de PAGINA CACHE no soportado: %s", REEMPLAZO_CACHE);
@@ -62,7 +66,11 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
     nueva->pid = pid;
     nueva->nro_pag = pagina;
     nueva->contenido = strdup(contenido);
-    nueva->bit_modificado = 0; // Inicialmente no modificado
+    if(escritura) {
+        nueva->bit_modificado = 1; // Si es escritura, marcar como modificado
+    } else {
+        nueva->bit_modificado = 0; // Si es lectura, no modificado
+    }
     nueva->bit_uso = 1; // Inicialmente en 1
 
     t_entrada_cache* vieja = list_get(cache, victima);
@@ -70,6 +78,8 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido) {
     free(vieja->contenido); 
 
     list_replace_and_destroy_element(cache, victima, nueva, free);
+
+    log_warning(LOGGER_CPU, "PID: <%d> - Cache Add - Pagina: <%d>", pid, pagina);
 
     return victima;
 }
@@ -129,19 +139,17 @@ int obtener_indice_clock_m(){
 }
 
 void enviar_entradas_cache_modificadas(uint32_t pid) {
-    int contador;
     for(int i=0; i < list_size(cache); i++) {
         t_entrada_cache* ent = list_get(cache, i);
         if(ent->pid == pid && ent->bit_modificado == 1) {
             enviar_tlb_memoria(ent);
-            contador ++;
+            log_warning(LOGGER_CPU, "PID: <%d> - Memory Update - Página: <%d> - Frame: <%d>", pid, ent->nro_pag, i);
         }
     }
-    log_info(LOGGER_CPU, "Se enviaron %d caches a memoria", contador);
 }
 
 void limpiar_entradas_cache_por_pid(uint32_t pid) {
-    usleep(RETARDO_CACHE * 1000);
+    
     int contador = 0;
     for(int i=0; i < list_size(cache); i++) {
         t_entrada_cache* ent = list_get(cache, i);
