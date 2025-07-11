@@ -261,9 +261,9 @@ int manejar_fin_io(uint32_t pid, t_io* io) {
             sale_del_estado(pcb, BLOCKED);
     
             list_add(cola_ready, pcb);
-    
-            entra_a_nuevo_estado(pcb, READY);
-
+            
+            mover_a_ready(pcb);
+            
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
             ejecutar_io_pcb_bloqueado(io);
