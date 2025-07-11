@@ -11,4 +11,7 @@ void liberar_marco_memoria(uint32_t);
 bool pagina_en_swap(uint32_t, uint32_t);
 void leer_pagina_swap(uint32_t, uint32_t, void*);
 
+void liberar_administrador_swap(t_administrador_swap* );
+
+
 #endif //MANEJO_SWAP_H_

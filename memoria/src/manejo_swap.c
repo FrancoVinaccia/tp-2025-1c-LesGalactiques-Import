@@ -233,3 +233,21 @@ void leer_pagina_swap(uint32_t pid, uint32_t nro_pag, void* buffer) {
     }
     fclose(swapfile);
 }
+
+void liberar_administrador_swap(t_administrador_swap* adm) {
+    if (!adm) return;
+    
+    // Liberar entradas swap
+    list_destroy_and_destroy_elements(adm->entradas_swap, free);
+    
+    // Liberar marcos libres
+    list_destroy(adm->marcos_libres);
+    
+    // Liberar path
+    free(adm->path_swapfile);
+    
+    // Destruir mutex
+    pthread_mutex_destroy(&adm->mutex);
+    
+    free(adm);
+}

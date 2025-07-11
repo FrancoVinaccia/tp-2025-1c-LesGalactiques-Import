@@ -90,7 +90,7 @@ void manejar_comu_kernel() {
 
             case KERNEL_TERMINADO:
                 log_warning(LOGGER_IO, "\nSe ha recibido la señal de que el kernel ha terminado");
-                io_terminada = true;
+                terminar_memoria();
                 break;
 
             default:

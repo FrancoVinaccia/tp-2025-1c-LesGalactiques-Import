@@ -149,6 +149,17 @@ int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
     return 0;
 }
 
+
+bool no_hay_procesos() {
+    return list_is_empty(cola_new) && 
+           list_is_empty(cola_ready) && 
+           list_is_empty(cola_exec) && 
+           list_is_empty(cola_blocked) && 
+           list_is_empty(cola_sus_blocked) && 
+           list_is_empty(cola_sus_ready);
+}
+
+
 void intentar_mover_a_execute() {
     for(int i = 0; i < cant_cpus; i++) {
         t_cpus* cpu_libre = list_get(lista_cpus, i);
@@ -179,6 +190,13 @@ void intentar_mover_a_execute() {
         }
 
         ejecutar_proceso(cpu_libre, pcb);
+
+        if(no_hay_procesos()) {
+        log_info(LOGGER_KERNEL, "No hay procesos en el sistema. Terminando kernel...");
+        terminar_kernel();
+        return;
+    }
+
         pthread_mutex_unlock(&cpu_libre->mutex_cpu);  // 🔐 Unlock solo después de marcarla como ocupada
     }
 }

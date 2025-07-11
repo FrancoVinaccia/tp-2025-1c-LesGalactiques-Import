@@ -368,14 +368,52 @@ void limpiar_y_destruir_listas() {
     log_info(LOGGER_MEMORIA, "Se destruyeron las listas");
 }
 
-void terminar_memoria() {
-    close(socket_server);
 
-    destruir_semaforos_y_mutexs();
+void terminar_memoria() {
+    memoria_terminada = true;
+    log_info(LOGGER_MEMORIA, "Iniciando terminación de memoria");
+
+    // 1. Liberar memoria principal
+    if (memoria_usuario) {
+        free(memoria_usuario);
+        memoria_usuario = NULL;
+    }
+    
+    // 2. Liberar frames
+    if (frames_memoria) {
+        list_destroy_and_destroy_elements(frames_memoria, free);
+        frames_memoria = NULL;
+    }
+    
+    // 3. Liberar swap
+    if (administrador_swap) {
+        liberar_administrador_swap(administrador_swap);
+        administrador_swap = NULL;
+    }
+    
+    // 4. Cerrar conexiones
+    close(socket_server);
+    close(socket_kernel);
+    close(socket_cpu);
+
+    // 5. Destruir estructuras
     limpiar_y_destruir_listas();
     config_destroy(CONFIG_MEMORIA);
-
-    log_warning(LOGGER_MEMORIA, "Se destruyo la memoria");
     log_destroy(LOGGER_MEMORIA);
+    
+    log_warning(LOGGER_MEMORIA, "Memoria terminada exitosamente");
     exit(EXIT_SUCCESS);
 }
+
+
+// void terminar_memoria() {
+//     close(socket_server);
+
+//     destruir_semaforos_y_mutexs();
+//     limpiar_y_destruir_listas();
+//     config_destroy(CONFIG_MEMORIA);
+
+//     log_warning(LOGGER_MEMORIA, "Se destruyo la memoria");
+//     log_destroy(LOGGER_MEMORIA);
+//     exit(EXIT_SUCCESS);
+// }

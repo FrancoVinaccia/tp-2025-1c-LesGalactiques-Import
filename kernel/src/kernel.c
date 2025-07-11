@@ -671,21 +671,55 @@ void limpiar_y_destruir_colas() {
     log_info(LOGGER_KERNEL, "Se destruyeron las colas");
 }
 
+
 void terminar_kernel() {
     kernel_terminado = true;
+    log_info(LOGGER_KERNEL, "Iniciando terminación del kernel");
 
+    // 1. Enviar señal de terminación a todos los módulos
+    enviar_desconexiones();
+
+    // 2. Esperar a que los hilos terminen
+    pthread_join(hilo_com_memoria, NULL);
+    pthread_join(hilo_server_dispatch, NULL);
+    pthread_join(hilo_server_interrupt, NULL);
+    pthread_join(hilo_server_io, NULL);
+
+    // 3. Cerrar sockets
     close(socket_server_dispatch);
     close(socket_server_interrupt);
     close(socket_server_io);
+    close(socket_memoria);
 
+    // 4. Destruir estructuras
     destruir_semaforos_y_mutexs();
     limpiar_y_destruir_listas();
     limpiar_y_destruir_colas();
 
+    // 5. Liberar recursos finales
     config_destroy(CONFIG_KERNEL);
-    close(socket_memoria);
-    
-    log_warning(LOGGER_KERNEL, "Se destruyo el kernel");
     log_destroy(LOGGER_KERNEL);
+    
+    log_warning(LOGGER_KERNEL, "Kernel terminado exitosamente");
     exit(EXIT_SUCCESS);
 }
+
+
+// void terminar_kernel() {
+//     kernel_terminado = true;
+
+//     close(socket_server_dispatch);
+//     close(socket_server_interrupt);
+//     close(socket_server_io);
+
+//     destruir_semaforos_y_mutexs();
+//     limpiar_y_destruir_listas();
+//     limpiar_y_destruir_colas();
+
+//     config_destroy(CONFIG_KERNEL);
+//     close(socket_memoria);
+    
+//     log_warning(LOGGER_KERNEL, "Se destruyo el kernel");
+//     log_destroy(LOGGER_KERNEL);
+//     exit(EXIT_SUCCESS);
+// }
