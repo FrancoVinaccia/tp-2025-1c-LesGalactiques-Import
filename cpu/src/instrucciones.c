@@ -55,7 +55,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
 }
 
 t_instruccion* fetch(uint32_t pid, int pc) {
-    log_warning(LOGGER_CPU, "## PID: <%d> - FETCH - Program Counter: <%d>", pid, pc);
+    log_info(LOGGER_CPU, "## PID: <%d> - FETCH - Program Counter: <%d>", pid, pc);
     pedir_instruccion_memoria(pid, pc);
 
     sem_wait(&sem_instruccion);

@@ -184,7 +184,6 @@ void* procesar_conexion_memoria(void* void_args) {
                 
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
-                    proceso->subidas_memoria++;
                     if(!esta_sus) {
                         asignar_tablas_proceso(proceso);
                         pthread_mutex_unlock(&mutex_memoria);
@@ -194,13 +193,14 @@ void* procesar_conexion_memoria(void* void_args) {
                         proceso->acceso_tabla = 0;
                         proceso->inst_solicitadas = 0;
                         proceso->bajadas_swap = 0;
-                        proceso->subidas_memoria = 0;
+                        proceso->subidas_memoria = 1;
                         proceso->lecturas = 0;
                         proceso->escrituras = 0;
 
                         list_add(lista_procesos, proceso);
                         log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", proceso->pid, proceso->tamanio);
                     } else {
+                        proceso->subidas_memoria++;
                         list_remove(lista_sus, posicion_lista_sus);
                         log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
                         t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
@@ -270,11 +270,11 @@ void* procesar_conexion_memoria(void* void_args) {
                 enviar_instruccion(socket_cliente, instruccion, INSTRUCCION);
 
                 if(strcmp(instruccion->param1, "") == 0) {
-                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s>", pedido->pid, pedido->pc, instruccion->nombre);
+                    log_info(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s>", pedido->pid, pedido->pc, instruccion->nombre);
                 } else if(strcmp(instruccion->param2, "") == 0) {
-                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1);
+                    log_info(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1);
                 } else {
-                    log_warning(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1, instruccion->param2);
+                    log_info(LOGGER_MEMORIA, "## PID: <%d> - Obtener instrucción: <%d> - Instrucción: <%s> - <%s> - <%s>", pedido->pid, pedido->pc, instruccion->nombre, instruccion->param1, instruccion->param2);
                 }
 
                 t_proceso_memoria* proceso_memoria = obtener_proceso_memoria(pedido->pid);
@@ -301,11 +301,15 @@ void* procesar_conexion_memoria(void* void_args) {
             case SOLICITUD_CONTENIDO:
                 t_pedido_contenido* pedido_contenido = recibir_pedido_contenido(socket_cliente);
 
+                t_proceso_memoria* proceso_contenido = obtener_proceso_memoria(pedido_contenido->pid);
+
                 pthread_mutex_lock(&mutex_memoria);
-                void* contenido = obtener_contenido_pagina(obtener_proceso_memoria(pedido_contenido->pid), pedido_contenido->nro_pag);
+                void* contenido = obtener_contenido_pagina(proceso_contenido, pedido_contenido->nro_pag);
                 pthread_mutex_unlock(&mutex_memoria);
 
                 enviar_contenido(socket_cliente, contenido);
+
+                proceso_contenido->lecturas ++;
 
                 free(pedido_contenido);
                 break;
@@ -339,6 +343,9 @@ void* procesar_conexion_memoria(void* void_args) {
 
                 memcpy(inicio_pagina, write_mem->contenido, TAM_PAGINA);
                 pthread_mutex_unlock(&mutex_memoria);
+
+                t_proceso_memoria* pcb = obtener_proceso_memoria(write_mem->pid);
+                pcb->escrituras++;
 
                 free(write_mem->contenido);
                 free(write_mem);
@@ -401,7 +408,7 @@ void terminar_memoria() {
     config_destroy(CONFIG_MEMORIA);
     log_destroy(LOGGER_MEMORIA);
     
-    log_warning(LOGGER_MEMORIA, "Memoria terminada exitosamente");
+    printf("Memoria terminada exitosamente");
     exit(EXIT_SUCCESS);
 }
 

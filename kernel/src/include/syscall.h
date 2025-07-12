@@ -16,5 +16,6 @@ bool esta_blockeado(uint32_t);
 void mover_a_suspend_blocked(uint32_t);
 void dump_memory(t_pcb_kernel*);
 void ejecutar_io_pcb_bloqueado(t_io*);
+void eliminar_io();
 
 #endif //SYSCALL_H_

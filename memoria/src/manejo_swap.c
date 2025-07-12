@@ -175,6 +175,7 @@ void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
     list_add(administrador_swap->marcos_libres, (void*)(uintptr_t)entrada->marco_en_swap);
     free(entrada);
 
+    proceso->bajadas_swap++;
     pthread_mutex_unlock(&administrador_swap->mutex);
 }
 

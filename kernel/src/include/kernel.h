@@ -60,6 +60,7 @@ typedef struct {
 typedef struct {
     char* nombre;
     bool esta_ocupada;
+    uint32_t pid_ejecutado;
     t_list* bloqueados;
     int socket;
 } t_io;

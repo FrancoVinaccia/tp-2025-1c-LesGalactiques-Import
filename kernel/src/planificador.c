@@ -19,6 +19,7 @@ pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
 
 uint32_t pid_actual = 0;
+bool hubo_desalojo = false;
 
 t_pcb_kernel* crear_proceso(char* path, int tamanio) {
     t_pcb_kernel* pcb = malloc(sizeof(t_pcb_kernel));
@@ -119,8 +120,6 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
         log_info(LOGGER_KERNEL, "El proceso %d se inicializo correctamente", pcb->pid);
 
         mover_a_ready(pcb);
-        // if(SRT) { if (cpus_ocupadas) {....}}
-        manejar_srt(pcb);
         return 1;
     } else {
         return 0;
@@ -133,8 +132,6 @@ void mover_a_ready(t_pcb_kernel* pcb) {
     pthread_mutex_unlock(&mutex_cola_ready);
 
     entra_a_nuevo_estado(pcb, READY);
-
-    log_info(LOGGER_KERNEL, "Proceso %d movido a READY", pcb->pid);
 }
 
 int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
@@ -170,17 +167,26 @@ void intentar_mover_a_execute() {
             continue;
         }
 
-        pthread_mutex_lock(&mutex_colas);
+        // pthread_mutex_lock(&mutex_colas);
+        // if(verificar_colas()) {
+        //     log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
+        //     log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
+        //     esperando_fin_io = true;
+        //     pthread_mutex_unlock(&mutex_colas);
+        //     pthread_mutex_unlock(&cpu_libre->mutex_cpu);
+        //     sem_wait(&sem_io);
+        //     return;
+        // }
+        // pthread_mutex_unlock(&mutex_colas);
+
         if(verificar_colas()) {
-            log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
-            log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
-            esperando_fin_io = true;
-            pthread_mutex_unlock(&mutex_colas);
+            log_warning(LOGGER_KERNEL, "No hay procesos en READY ni en EXECUTE ni en BLOCKED"); 
+            log_warning(LOGGER_KERNEL, "Se termina el programa");
             pthread_mutex_unlock(&cpu_libre->mutex_cpu);
-            sem_wait(&sem_io);
+
+            terminar_kernel();
             return;
         }
-        pthread_mutex_unlock(&mutex_colas);
 
         t_pcb_kernel* pcb = obtener_proceso_por_algoritmo();
         if (pcb == NULL) {
@@ -205,7 +211,7 @@ void intentar_mover_a_execute() {
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
-    return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && (list_size(cola_blocked) != 0 || list_size(cola_sus_blocked) != 0);
+    return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && list_size(cola_blocked) == 0 && list_size(cola_sus_blocked) == 0;
 }
 
 t_cpus* obtener_cpu_libre() {
@@ -271,11 +277,10 @@ void marcar_cpu_libre(int socket_cliente) {
 }
 
 // ALGORITMO COLA NEW
-int intentar_inicializar_proceso_new() {
+int intentar_inicializar_proceso_new(bool sus) {
     pthread_mutex_lock(&mutex_cola_sus_ready);
     pthread_mutex_lock(&mutex_cola_new);
 
-    log_warning(LOGGER_KERNEL, "Se esta tratando de inicializar un proceso en NEW o SUS_READY");
     if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
 
         t_pcb_kernel* pcb_actual = obtener_proceso_new();
@@ -299,6 +304,7 @@ int intentar_inicializar_proceso_new() {
             sem_post(&sem_io);
             return -1;
         } else {
+            if(sus) manejar_srt(pcb_actual);
             intentar_mover_a_execute();
             return 1;
         }
@@ -504,7 +510,7 @@ void entra_a_nuevo_estado(t_pcb_kernel* pcb, t_estado estado) {
     metrica->metrica_estado->cant_entradas++;
     metrica->metrica_tiempo->tiempo_inicial = obtener_tiempo_actual();
 
-    log_warning(LOGGER_KERNEL, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_a_string(pcb->estado), estado_a_string(estado));
+    log_info(LOGGER_KERNEL, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_a_string(pcb->estado), estado_a_string(estado));
     pcb->estado = estado;
 }
 

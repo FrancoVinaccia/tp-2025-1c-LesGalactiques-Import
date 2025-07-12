@@ -20,8 +20,8 @@ t_proceso_memoria* obtener_proceso_memoria(uint32_t);
 bool hay_espacio_libre(int);
 int liberar_espacio_memoria(t_proceso_memoria*, bool);
 int eliminar_proceso(t_proceso_memoria*);
-int asignar_marco(uint32_t pid, int nro_pag);
-void eliminar_tablas_multinivel(t_tabla* tabla_principal);
+int asignar_marco(uint32_t, int);
+void eliminar_tablas_multinivel(t_list*);
 
 // Manejo pedidos CPU
 uint32_t obtener_marco_por_direccion(t_pedido_marco*);

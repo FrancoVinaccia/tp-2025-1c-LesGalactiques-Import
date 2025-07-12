@@ -68,7 +68,7 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
     if(termino) {
         int eliminacion = 1;
         // TODO: Implementar la lógica de eliminación del proceso de la lista de procesos
-        //eliminar_proceso(pcb_a_eliminar);
+        eliminar_proceso(pcb_a_eliminar);
 
         if(eliminacion == 1) {
             log_info(LOGGER_MEMORIA, "Proceso eliminado correctamente");
@@ -109,8 +109,7 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
             }
             list_destroy(pcb->instrucciones);
 
-            t_tabla* tabla_principal = list_get(pcb->tabla_multinivel, 0);
-            eliminar_tablas_multinivel(tabla_principal);
+            eliminar_tablas_multinivel(pcb->tabla_multinivel);
             list_destroy(pcb->tabla_multinivel); 
 
             list_remove(lista_procesos, k);
@@ -124,36 +123,39 @@ int eliminar_proceso(t_proceso_memoria* pcb_a_eliminar) {
     return se_elimino;
 }
 
-void eliminar_tablas_multinivel(t_tabla* tabla) {
-    if (!tabla) return;
-    
-    // Recorrer todas las entradas
-    for (int i = 0; i < list_size(tabla->entradas); i++) {
-        t_entrada_tabla* entrada = list_get(tabla->entradas, i);
+void eliminar_tablas_multinivel(t_list* tabla_multinivel) {
+    for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
+        t_list* tablas_nivel = list_get(tabla_multinivel, nivel);
         
-        // Eliminar recursivamente tablas hijas
-        if (entrada->sgte) {
-            eliminar_tablas_multinivel(entrada->sgte);
-        }
-        free(entrada);
-    }
-    
-    list_destroy(tabla->entradas);
-    free(tabla);
-}
+        for (int i = 0; i < list_size(tablas_nivel); i++) {
+            t_tabla* tabla = list_get(tablas_nivel, i);
 
+            for (int j = 0; j < list_size(tabla->entradas); j++) {
+                t_entrada_tabla* entrada = list_get(tabla->entradas, j);
+                free(entrada);  // Solo liberás la entrada, no la sgte (es otra tabla)
+            }
+
+            list_destroy(tabla->entradas);  // Lista de entradas
+            free(tabla);                    // La tabla en sí
+        }
+
+        list_destroy(tablas_nivel);  // Lista de tablas de este nivel
+    }
+}
 // Pedidos de cpu
 uint32_t obtener_marco_por_direccion(t_pedido_marco* pedido) {
     t_proceso_memoria* proceso = obtener_proceso_memoria(pedido->pid);
 
     // Obtenes la lista de tablas del nivel 0, la tabla en ese nivel y la entrada
     int nivel = 0;
+    proceso->acceso_tabla++;
     t_list* nivel_actual = list_get(proceso->tabla_multinivel, 0);
-    t_tabla* tabla_actual = list_get(nivel_actual, pedido->entradas_tablas[0]);
+    t_tabla* tabla_actual = list_get(nivel_actual, 0);
     t_entrada_tabla* entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[0]);
 
     while(entrada_actual->sgte != NULL) {
         nivel++;
+        proceso->acceso_tabla++;
         tabla_actual = entrada_actual->sgte;
         entrada_actual = list_get(tabla_actual->entradas, pedido->entradas_tablas[nivel]);
     }
@@ -178,6 +180,7 @@ uint32_t obtener_marco_pagina(t_proceso_memoria* proceso, uint32_t nro_pag){
     int nro_tabla = (int) floor(nro_pag / ENTRADAS_POR_TABLA);
     int nro_entrada = nro_pag % ENTRADAS_POR_TABLA;
 
+    proceso->acceso_tabla += CANTIDAD_NIVELES - 1;
     t_tabla* tabla_ultimo_nivel = list_get(ultimo_nivel, nro_tabla);
     t_entrada_tabla* entrada = list_get(tabla_ultimo_nivel->entradas, nro_entrada);
     if(entrada->nro_pag == nro_pag) {

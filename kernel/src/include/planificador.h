@@ -20,6 +20,7 @@ extern pthread_mutex_t mutex_lista_cpus;
 extern pthread_mutex_t mutex_pid;
 
 extern uint32_t pid_actual;
+extern bool hubo_desalojo;
 
 int eliminar_pcb_lista(t_list *, uint32_t );
 void mover_a_ready(t_pcb_kernel*);
@@ -37,7 +38,7 @@ t_pcb_kernel* obtener_proceso_por_algoritmo();
 void ejecutar_proceso(t_cpus*, t_pcb_kernel*);
 void modificar_estado_cpu(t_cpus*, uint32_t);
 void marcar_cpu_libre(int);
-int intentar_inicializar_proceso_new();
+int intentar_inicializar_proceso_new(bool);
 uint32_t obtener_tiempo_actual();
 uint32_t calcular_dif_tiempos();
 t_cpus* manejar_interrupcion_por_desalojo(uint32_t);

@@ -476,9 +476,35 @@ void* procesar_conexion_interrupt(void* void_args) {
                 break;           
 
             case DEVOLVER_CONTROL_KERNEL:
+                t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)
+                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", devolver_control->pid, ALGORITMO_PLANIFICACION);
 
-                log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", 0, ALGORITMO_PLANIFICACION);
+                eliminar_pcb_lista(cola_exec, devolver_control->pid);
+
+                t_pcb_kernel* pcb_devolver = obtener_proceso(devolver_control->pid);
+
+                pcb_devolver->pc = devolver_control->pc;
+                pcb_devolver->fue_desalojado = true;
+
+                t_metrica* metrica = list_get(pcb_devolver->metricas, EXEC);
+                int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+                int estimacion_restante = pcb_devolver->estimacion - tiempo_ejecucion;
+                if(estimacion_restante < 0) {
+                    pcb_devolver->estimacion_restante = 0;
+                } else {
+                    pcb_devolver->estimacion_restante = estimacion_restante;
+                }
                 
+                sale_del_estado(pcb_devolver, EXEC);
+
+                hubo_desalojo = true;
+                mover_a_ready(pcb_devolver);
+                hubo_desalojo = false;
+
+                rta_interrupcion = 1;
+                sem_post(&sem_interrupcion);
+     
+                free(devolver_control);        
                 break;
 
             case RTA_DESALOJO:
@@ -511,6 +537,7 @@ void* procesar_conexion_io(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(kernel_terminado) break;
+            eliminar_io();
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -700,7 +727,7 @@ void terminar_kernel() {
     config_destroy(CONFIG_KERNEL);
     log_destroy(LOGGER_KERNEL);
     
-    log_warning(LOGGER_KERNEL, "Kernel terminado exitosamente");
+    printf("Kernel terminado exitosamente");
     exit(EXIT_SUCCESS);
 }
 
