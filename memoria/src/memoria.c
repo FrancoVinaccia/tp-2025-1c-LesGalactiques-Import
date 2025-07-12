@@ -408,7 +408,7 @@ void terminar_memoria() {
     config_destroy(CONFIG_MEMORIA);
     log_destroy(LOGGER_MEMORIA);
     
-    printf("Memoria terminada exitosamente");
+    printf("\nMemoria terminada exitosamente");
     exit(EXIT_SUCCESS);
 }
 

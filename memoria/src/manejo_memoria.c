@@ -247,7 +247,6 @@ void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
 
     void* inicio_pagina = memoria_usuario + frame->inicio;
 
-    // TODO: Verificar si son iguales, y si lo son haces un return
     memcpy(inicio_pagina, tlb->contenido, TAM_PAGINA);
 
     log_info(LOGGER_MEMORIA, "## PID: <%d> - <Escritura> - Dir. Física: <%d> - Tamaño: <%d>", tlb->pid, marco, TAM_PAGINA);

@@ -727,7 +727,7 @@ void terminar_kernel() {
     config_destroy(CONFIG_KERNEL);
     log_destroy(LOGGER_KERNEL);
     
-    printf("Kernel terminado exitosamente");
+    printf("\nKernel terminado exitosamente");
     exit(EXIT_SUCCESS);
 }
 
