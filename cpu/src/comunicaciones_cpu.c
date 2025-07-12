@@ -245,6 +245,7 @@ void devolver_control_a_kernel(t_pcb_cpu* pcb) {
     desplazamiento += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + desplazamiento, &pcb->pc, sizeof(int));
+    log_warning(LOGGER_CPU, "PID: <%d> - PC: <%d>", pcb->pid, pcb->pc);
 
     if (enviar_paquete(paquete, socket_interrupt_kernel) == -1) {
         log_error(LOGGER_CPU, "Error al enviar la devolucion de control a kernel");

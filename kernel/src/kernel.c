@@ -487,24 +487,24 @@ void* procesar_conexion_interrupt(void* void_args) {
                 t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", devolver_control->pid, ALGORITMO_PLANIFICACION);
 
-                eliminar_pcb_lista(cola_exec, devolver_control->pid);
+                // eliminar_pcb_lista(cola_exec, devolver_control->pid);
 
-                t_pcb_kernel* pcb_devolver = obtener_proceso(devolver_control->pid);
+                t_pcb_kernel* pcb_desalojado = obtener_proceso(devolver_control->pid);
 
-                pcb_devolver->pc = devolver_control->pc;
-                pcb_devolver->fue_desalojado = true;
-                sale_del_estado(pcb_devolver, EXEC);
+                pcb_desalojado->pc = devolver_control->pc;
+                pcb_desalojado->fue_desalojado = true;
+                sale_del_estado(pcb_desalojado, EXEC);
 
-                t_metrica* metrica = list_get(pcb_devolver->metricas, EXEC);
+                t_metrica* metrica = list_get(pcb_desalojado->metricas, EXEC);
                 int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
-                int estimacion_restante = pcb_devolver->estimacion - tiempo_ejecucion;
+                int estimacion_restante = pcb_desalojado->estimacion - tiempo_ejecucion;
                 if(estimacion_restante < 0) {
-                    pcb_devolver->estimacion_restante = 0;
+                    pcb_desalojado->estimacion_restante = 0;
                 } else {
-                    pcb_devolver->estimacion_restante = estimacion_restante;
+                    pcb_desalojado->estimacion_restante = estimacion_restante;
                 }
                 
-                mover_a_ready(pcb_devolver);
+                mover_a_ready(pcb_desalojado);
 
                 rta_interrupcion = 1;
                 sem_post(&sem_interrupcion);

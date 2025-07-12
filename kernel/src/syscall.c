@@ -152,13 +152,16 @@ t_io* obtener_io_para_ejecutar(char* nombre) {
 }
 
 t_pcb_kernel* obtener_proceso(uint32_t pid) {
+    t_pcb_kernel* pcb = NULL;
+    int c = 0;
     for(int i=0; i < list_size(lista_procesos); i++) {
         t_pcb_kernel* pcb_act = list_get(lista_procesos, i);        
         if(pcb_act->pid == pid) {
-            return pcb_act;
+            pcb = pcb_act;
+            c++;
         }
     }
-    return NULL;
+    return pcb;
 }
 
 void empezar_contador_suspension(uint32_t pid, char* io) {
@@ -264,9 +267,9 @@ int manejar_fin_io(uint32_t pid, t_io* io) {
     
             entra_a_nuevo_estado(pcb, READY);
 
-            manejar_srt(pcb);
-
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
+
+            manejar_srt(pcb);
 
             ejecutar_io_pcb_bloqueado(io);
 

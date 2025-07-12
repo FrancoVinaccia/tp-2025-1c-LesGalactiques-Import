@@ -470,6 +470,7 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
                     return;
                 }
 
+                eliminar_pcb_lista(cola_ready, pcb_entrante->pid);
                 ejecutar_proceso(cpu_liberada, pcb_entrante);
                 pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                 

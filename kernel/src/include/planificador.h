@@ -49,6 +49,6 @@ t_pcb_kernel* obtener_proceso_new();
 t_pcb_kernel* obtener_proceso_sjf();
 t_pcb_kernel* obtener_proceso_pmcp();
 uint32_t calcular_estimacion_proxima(uint32_t, uint32_t);
-void manejar_srt();
+void manejar_srt(t_pcb_kernel*);
 
 #endif //PLANIFICADOR_H_
