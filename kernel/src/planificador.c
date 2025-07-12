@@ -364,7 +364,6 @@ t_pcb_kernel* obtener_proceso_fifo() {
 
     if(list_size(cola_ready) == 0) {
         pthread_mutex_unlock(&mutex_cola_ready);
-        log_warning(LOGGER_KERNEL, "No hay procesos en ready");
         return NULL;
     }
 
@@ -454,6 +453,11 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
                 pthread_mutex_unlock(&mutex_cola_exec);
 
                 t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
+                if(cpu_liberada == NULL) {
+                    log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_actual->pid);
+                    return;
+                }
+                pthread_mutex_lock(&cpu_liberada->mutex_cpu);
 
                 sem_wait(&sem_interrupcion);
 
@@ -462,10 +466,12 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
 
                 if(rta != 1) {
                     log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                     return;
                 }
 
                 ejecutar_proceso(cpu_liberada, pcb_entrante);
+                pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                 
                 return;
             }            

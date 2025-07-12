@@ -406,9 +406,9 @@ void terminar_memoria() {
     // 5. Destruir estructuras
     limpiar_y_destruir_listas();
     config_destroy(CONFIG_MEMORIA);
-    log_destroy(LOGGER_MEMORIA);
     
-    printf("\nMemoria terminada exitosamente");
+    log_warning(LOGGER_MEMORIA, "Memoria terminada exitosamente");
+    log_destroy(LOGGER_MEMORIA);
     exit(EXIT_SUCCESS);
 }
 

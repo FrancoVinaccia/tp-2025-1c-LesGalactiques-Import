@@ -372,8 +372,8 @@ void* procesar_conexion_dispatch(void* void_args) {
                 free(init->path);
                 free(init);
 
-                sale_del_estado(pcb, EXEC);
                 resetear_estimaciones(pcb);
+                sale_del_estado(pcb, EXEC);
                 mover_a_ready(pcb);
                 
                 marcar_cpu_libre(socket_cliente);
@@ -390,7 +390,15 @@ void* procesar_conexion_dispatch(void* void_args) {
                 pcb_io->pc = io->pc;
 
                 resetear_estimaciones(pcb_io);
-                syscall_io(io);
+                sale_del_estado(pcb_io, EXEC);
+
+                if(list_is_empty(lista_ios)) {
+                    exit_proc(io->pid);
+                    free(io->nombre_io);
+                    free(io);
+                } else {
+                    syscall_io(io);
+                }
 
                 marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
@@ -406,6 +414,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 pcb_dump->pc = memory_dump->pc;
 
                 resetear_estimaciones(pcb_dump);
+                sale_del_estado(pcb_dump, EXEC);
                 dump_memory(pcb_dump);
 
                 free(memory_dump);
@@ -414,7 +423,6 @@ void* procesar_conexion_dispatch(void* void_args) {
                 intentar_mover_a_execute();
                 break;
 
-            // TODO: Ver si mandar a limpiar a todas las cpus o solo a una
             case SYSCALL_EXIT_PROC:
                 uint32_t pid_exit = recibir_pid(socket_cliente);
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <EXIT_PROC>", pid_exit);
@@ -485,6 +493,7 @@ void* procesar_conexion_interrupt(void* void_args) {
 
                 pcb_devolver->pc = devolver_control->pc;
                 pcb_devolver->fue_desalojado = true;
+                sale_del_estado(pcb_devolver, EXEC);
 
                 t_metrica* metrica = list_get(pcb_devolver->metricas, EXEC);
                 int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
@@ -495,11 +504,7 @@ void* procesar_conexion_interrupt(void* void_args) {
                     pcb_devolver->estimacion_restante = estimacion_restante;
                 }
                 
-                sale_del_estado(pcb_devolver, EXEC);
-
-                hubo_desalojo = true;
                 mover_a_ready(pcb_devolver);
-                hubo_desalojo = false;
 
                 rta_interrupcion = 1;
                 sem_post(&sem_interrupcion);
@@ -537,7 +542,7 @@ void* procesar_conexion_io(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(kernel_terminado) break;
-            eliminar_io();
+            eliminar_io(socket_cliente);
             log_warning(LOGGER_KERNEL, "CLIENTE DESCONECTADO");
             break;
         }
@@ -725,28 +730,8 @@ void terminar_kernel() {
 
     // 5. Liberar recursos finales
     config_destroy(CONFIG_KERNEL);
-    log_destroy(LOGGER_KERNEL);
     
-    printf("\nKernel terminado exitosamente");
+    log_warning(LOGGER_KERNEL, "Kernel terminado exitosamente");
+    log_destroy(LOGGER_KERNEL);
     exit(EXIT_SUCCESS);
 }
-
-
-// void terminar_kernel() {
-//     kernel_terminado = true;
-
-//     close(socket_server_dispatch);
-//     close(socket_server_interrupt);
-//     close(socket_server_io);
-
-//     destruir_semaforos_y_mutexs();
-//     limpiar_y_destruir_listas();
-//     limpiar_y_destruir_colas();
-
-//     config_destroy(CONFIG_KERNEL);
-//     close(socket_memoria);
-    
-//     log_warning(LOGGER_KERNEL, "Se destruyo el kernel");
-//     log_destroy(LOGGER_KERNEL);
-//     exit(EXIT_SUCCESS);
-// }

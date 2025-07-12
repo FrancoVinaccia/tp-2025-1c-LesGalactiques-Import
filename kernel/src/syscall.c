@@ -79,7 +79,7 @@ void syscall_io(t_syscall_io* pcb_io) {
     t_io* io = obtener_io_para_ejecutar(pcb_io->nombre_io);
 
     if(io == NULL) {
-        log_info(LOGGER_KERNEL, "NO existe una IO con ese nombre");
+        log_warning(LOGGER_KERNEL, "NO existe una IO con ese nombre");
         exit_proc(pcb_io->pid);
         return;
     }
@@ -345,6 +345,7 @@ void eliminar_io(int socket) {
                     exit_proc(pcb_bloqueado->pid);
                 }
             }
+
             list_remove(lista_ios, i);
             free(io->nombre);
             free(io);
