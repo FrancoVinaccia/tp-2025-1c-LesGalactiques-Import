@@ -42,8 +42,12 @@ int agregar_a_cache(uint32_t pid, uint32_t pagina, char* contenido, bool escritu
                 nueva->pid = pid;
                 nueva->nro_pag = pagina;
                 nueva->contenido = strdup(contenido);
-                nueva->bit_modificado = 0; // Inicialmente no modificado
-                nueva->bit_uso = 1; // Inicialmente en 1
+                if(escritura) {
+                        nueva->bit_modificado = 1;
+                } else {
+                     nueva->bit_modificado = 0;
+                }
+                nueva->bit_uso = 1;
                 list_replace_and_destroy_element(cache, i, nueva, free);
                 log_warning(LOGGER_CPU, "PID: <%d> - Cache Add - Pagina: <%d>", pid, pagina);
                 return i;
@@ -103,38 +107,30 @@ int obtener_indice_clock(){
 }
 
 int obtener_indice_clock_m(){
-    int nro_vuelta = 1;
-    int posicion_inical = posicion_clock;
+    int vueltas = 0;
     while(true) {
-        if(posicion_clock == ENTRADAS_CACHE) {
+        if (posicion_clock == ENTRADAS_CACHE) {
             posicion_clock = 0;
+            vueltas++;
         }
 
         t_entrada_cache* entrada = list_get(cache, posicion_clock);
-        if(nro_vuelta == 1) {
+
+        if (vueltas == 0) {
             if (entrada->bit_uso == 0 && entrada->bit_modificado == 0) {
-                log_info(LOGGER_CPU, "Reemplazando entrada en cache en posicion: %d", posicion_clock);
-                return posicion_clock;
+                log_info(LOGGER_CPU, "CLOCK-M: reemplazo por U=0 M=0 en pos %d", posicion_clock);
+                return posicion_clock++;
+            }
+        } else if (vueltas == 1) {
+            if (entrada->bit_uso == 0 && entrada->bit_modificado == 1) {
+                log_info(LOGGER_CPU, "CLOCK-M: reemplazo por U=0 M=1 en pos %d", posicion_clock);
+                return posicion_clock++;
             }
         } else {
-            if (entrada->bit_uso == 0 && entrada->bit_modificado == 1) {
-                log_info(LOGGER_CPU, "Reemplazando entrada en cache en posicion: %d", posicion_clock);
-                return posicion_clock;
-            } else {
-                entrada->bit_uso = 0;
-            }
-
+            entrada->bit_uso = 0;
         }
-        
-        posicion_clock += 1;
 
-        if(posicion_clock == posicion_inical) {
-            if(nro_vuelta == 1) {
-                nro_vuelta += 1;
-            } else if(nro_vuelta == 2) {
-                nro_vuelta = 1;
-            }
-        }
+        posicion_clock++;
     }
 }
 
