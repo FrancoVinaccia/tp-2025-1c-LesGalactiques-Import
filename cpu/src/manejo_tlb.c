@@ -15,7 +15,7 @@ void inicializar_tlb() {
 
 int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
     for (int i = 0; i < ENTRADAS_TLB; i++) {
-        t_entrada_tlb* entrada = list_get(tlb, i);
+        t_entrada_tlb* entrada = list_get(tlb, i); 
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
             log_warning(LOGGER_CPU, "PID: <%d> - TLB HIT - Pagina: <%d>", pid, pagina);
             entrada->ultimo_acceso = time(NULL); // Revisar
@@ -84,7 +84,7 @@ int obtener_indice_fifo() {
 int obtener_indice_lru() {
     // Actualizado hace mas tiempo = time_t mas chico
     t_entrada_tlb* entrada_cero = list_get(tlb, 0);
-    time_t tiempo_mas_viejo = entrada_cero->tiempo_entrada;
+    time_t tiempo_mas_viejo = entrada_cero->ultimo_acceso;
     int victima = 0;
     for(int i=1; i < ENTRADAS_TLB; i++) {
         t_entrada_tlb* entrada = list_get(tlb, i);
