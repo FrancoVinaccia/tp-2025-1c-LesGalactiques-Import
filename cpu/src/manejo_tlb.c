@@ -22,7 +22,7 @@ int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
             return entrada->marco;
         }
     }
-    
+
     log_warning(LOGGER_CPU, "PID: <%d> - TLB MISS - Pagina: <%d>", pid, pagina);
     return -1;
 }
