@@ -391,14 +391,7 @@ void* procesar_conexion_dispatch(void* void_args) {
 
                 resetear_estimaciones(pcb_io);
                 sale_del_estado(pcb_io, EXEC);
-
-                if(list_is_empty(lista_ios)) {
-                    exit_proc(io->pid);
-                    free(io->nombre_io);
-                    free(io);
-                } else {
-                    syscall_io(io);
-                }
+                syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
                 intentar_mover_a_execute();
