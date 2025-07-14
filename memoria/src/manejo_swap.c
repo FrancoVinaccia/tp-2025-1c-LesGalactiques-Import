@@ -168,7 +168,7 @@ void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
     
     t_entrada_tabla* entrada_tabla = list_get(tabla->entradas, nro_entrada);
     entrada_tabla->marco = marco_fisico;
-    entrada_tabla->en_swap = false;    
+    entrada_tabla->en_swap = false;     
 
     // Liberar entrada swap
     list_remove_element(administrador_swap->entradas_swap, entrada);

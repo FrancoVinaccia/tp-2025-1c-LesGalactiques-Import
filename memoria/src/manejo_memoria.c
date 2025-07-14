@@ -252,3 +252,13 @@ void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
     log_info(LOGGER_MEMORIA, "## PID: <%d> - <Escritura> - Dir. Física: <%d> - Tamaño: <%d>", tlb->pid, marco, TAM_PAGINA);
     proceso->escrituras++;
 }
+
+bool no_esta_en_lista(t_list* lista, uint32_t pid) {
+    for(int i = 0; i < list_size(lista); i++) {
+        t_proceso_memoria* proceso = list_get(lista, i);
+        if(proceso->pid == pid) {
+            return false;
+        }
+    }
+    return true;
+}

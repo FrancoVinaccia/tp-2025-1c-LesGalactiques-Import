@@ -32,4 +32,6 @@ void* obtener_contenido_pagina(t_proceso_memoria*, uint32_t);
 void inicializar_memoria_usuario();
 void actualizar_contenido_pagina(t_tlb_a_actualizar*);
 
+bool no_esta_en_lista(t_list*, uint32_t);
+
 #endif //MANEJO_MEMORIA_H_

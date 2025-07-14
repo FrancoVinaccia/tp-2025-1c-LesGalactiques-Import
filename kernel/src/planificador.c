@@ -112,7 +112,6 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
             if(se_removio_sus == 1) {
                 sale_del_estado(pcb, SUSP_READY);
             } else {
-                log_error(LOGGER_KERNEL, "No se pudo eliminar el PCB del estado NEW o SUSP_READY");
                 return 0;
             }
         }

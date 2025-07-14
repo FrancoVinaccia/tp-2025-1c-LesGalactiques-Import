@@ -185,20 +185,23 @@ void* procesar_conexion_memoria(void* void_args) {
                 pthread_mutex_lock(&mutex_memoria);
                 if(hay_espacio_libre(proceso->tamanio)) {
                     if(!esta_sus) {
-                        asignar_tablas_proceso(proceso);
-                        pthread_mutex_unlock(&mutex_memoria);
-    
-                        proceso->instrucciones = list_create();
-                        proceso->instrucciones = asignar_instrucciones(proceso);
-                        proceso->acceso_tabla = 0;
-                        proceso->inst_solicitadas = 0;
-                        proceso->bajadas_swap = 0;
-                        proceso->subidas_memoria = 1;
-                        proceso->lecturas = 0;
-                        proceso->escrituras = 0;
+                        if(no_esta_en_lista(lista_procesos, proceso->pid)) {
+                            asignar_tablas_proceso(proceso);
+                            pthread_mutex_unlock(&mutex_memoria);
+        
+                            proceso->instrucciones = list_create();
+                            proceso->instrucciones = asignar_instrucciones(proceso);
+                            proceso->acceso_tabla = 0;
+                            proceso->inst_solicitadas = 0;
+                            proceso->bajadas_swap = 0;
+                            proceso->subidas_memoria = 1;
+                            proceso->lecturas = 0;
+                            proceso->escrituras = 0;
 
-                        list_add(lista_procesos, proceso);
-                        log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", proceso->pid, proceso->tamanio);
+                            list_add(lista_procesos, proceso);
+                            log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", proceso->pid, proceso->tamanio);
+                        }
+                        
                     } else {
                         proceso->subidas_memoria++;
                         list_remove(lista_sus, posicion_lista_sus);
@@ -411,16 +414,3 @@ void terminar_memoria() {
     log_destroy(LOGGER_MEMORIA);
     exit(EXIT_SUCCESS);
 }
-
-
-// void terminar_memoria() {
-//     close(socket_server);
-
-//     destruir_semaforos_y_mutexs();
-//     limpiar_y_destruir_listas();
-//     config_destroy(CONFIG_MEMORIA);
-
-//     log_warning(LOGGER_MEMORIA, "Se destruyo la memoria");
-//     log_destroy(LOGGER_MEMORIA);
-//     exit(EXIT_SUCCESS);
-// }
