@@ -111,7 +111,11 @@ int obtener_indice_clock_m(){
     while(true) {
         if (posicion_clock == ENTRADAS_CACHE) {
             posicion_clock = 0;
-            vueltas++;
+            if(vueltas == 2) {
+                vueltas = 0; 
+            } else {
+                vueltas++;
+            }
         }
 
         t_entrada_cache* entrada = list_get(cache, posicion_clock);
