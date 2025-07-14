@@ -17,7 +17,7 @@ int buscar_en_tlb(uint32_t pid, uint32_t pagina) {
     for (int i = 0; i < ENTRADAS_TLB; i++) {
         t_entrada_tlb* entrada = list_get(tlb, i); 
         if (entrada->pid == pid && entrada->nro_pag == pagina) {
-            log_warning(LOGGER_CPU, "PID: <%d> - TLB HIT - Pagina: <%d>", pid, pagina);
+            log_warning(LOGGER_CPU, "PID: <%d> - TLB HIT  - Pagina: <%d>", pid, pagina);
             entrada->ultimo_acceso = time(NULL); // Revisar
             return entrada->marco;
         }
@@ -32,7 +32,7 @@ void agregar_a_tlb(uint32_t pid, uint32_t pagina, uint32_t marco) {
     if(!tlb_llena) {
         for (int i = 0; i < ENTRADAS_TLB; i++) {
             t_entrada_tlb* entrada = list_get(tlb, i);
-            if (entrada == NULL) {
+            if (entrada->pid == UINT32_MAX) {
                 t_entrada_tlb* nueva = malloc(sizeof(t_entrada_tlb));
                 nueva->pid = pid;
                 nueva->nro_pag = pagina;
