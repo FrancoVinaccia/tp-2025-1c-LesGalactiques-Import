@@ -59,6 +59,8 @@ int liberar_espacio_memoria(t_proceso_memoria* pcb_a_eliminar, bool termino) {
                 frame->pid = UINT32_MAX;
                 frame->nro_pag = UINT32_MAX;
                 frames_libres++;
+                void* inicio_pagina = memoria_usuario + frame->inicio;
+                memset(inicio_pagina, 0, TAM_PAGINA);
                 log_info(LOGGER_MEMORIA, "Liberado marco %d de PID %d", i, pcb_a_eliminar->pid);
             }
 

@@ -16,6 +16,7 @@ t_administrador_swap* crear_administrador_swap(char* path) {
         log_error(LOGGER_MEMORIA, "No se pudo crear/abrir el archivo de swap");
     }
     
+    fseek(file, 0, SEEK_END);
     return swap;
 }
 
@@ -65,7 +66,11 @@ void meter_a_swap(t_proceso_memoria* proceso) {
             // 3. Escribir en swapfile
             fseek(swapfile, marco_swap * TAM_PAGINA, SEEK_SET);
             void* datos = leer_datos_memoria_fisica(frame->inicio);
-            fwrite(datos, TAM_PAGINA, 1, swapfile);
+            size_t escritos = fwrite(datos, TAM_PAGINA, 1, swapfile);
+            if (escritos != 1) {
+                log_error(LOGGER_MEMORIA, "Error al escribir en swapfile: solo %zu bytes", escritos * TAM_PAGINA);
+            }
+            fflush(swapfile); // Forzar escritura inmediata
             free(datos);
 
             // 4. Registrar entrada
@@ -180,11 +185,10 @@ void sacar_del_swap(uint32_t pid, uint32_t nro_pag) {
 }
 
 void* leer_datos_memoria_fisica(int inicio) {
-    void* inicio_pagina = memoria_usuario + inicio;
-
-    void* contenido = malloc(TAM_PAGINA);
-    memcpy(contenido, inicio_pagina, TAM_PAGINA);
-    return contenido;
+    void* buffer = malloc(TAM_PAGINA);
+    memset(buffer, 0, TAM_PAGINA); // Inicializar a 0 (evita basura)
+    memcpy(buffer, memoria_usuario + inicio, TAM_PAGINA); // Copiar todo el marco
+    return buffer;
 }
 
 void escribir_datos_memoria_fisica(int marco, void* datos) {
@@ -196,6 +200,8 @@ void escribir_datos_memoria_fisica(int marco, void* datos) {
     t_frame* frame = list_get(frames_memoria, marco);
     void* inicio_pagina = memoria_usuario + (frame->inicio);
     memcpy(inicio_pagina, datos, TAM_PAGINA);
+
+    log_info(LOGGER_MEMORIA, "Se escribio el contenido %s en el marco %d del PID %d", (char*)datos, marco, frame->pid);
 }
 
 void liberar_marco_memoria(uint32_t marco) {
@@ -207,6 +213,8 @@ void liberar_marco_memoria(uint32_t marco) {
         frame->pid = UINT32_MAX;
         frame->nro_pag = UINT32_MAX;
         frames_libres++;
+        void* inicio_pagina = memoria_usuario + frame->inicio;
+        memset(inicio_pagina, 0, TAM_PAGINA);
     }
     pthread_mutex_unlock(&mutex_memoria);
 }
