@@ -9,7 +9,7 @@ t_administrador_swap* crear_administrador_swap(char* path) {
     pthread_mutex_init(&swap->mutex, NULL);
     swap->proximo_marco_libre = 0;
     
-    FILE* file = fopen(path, "ab");  // Abrir para append, crea si no existe
+    FILE* file = fopen(path, "wb");  // Abrir para append, crea si no existe
     if(file) {
         fclose(file);
     } else {
