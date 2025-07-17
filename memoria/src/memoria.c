@@ -203,10 +203,10 @@ void* procesar_conexion_memoria(void* void_args) {
                         }
                         
                     } else {
-                        proceso->subidas_memoria++;
                         list_remove(lista_sus, posicion_lista_sus);
                         log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
                         t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
+                        proceso_existente->subidas_memoria++;
                         
                         int paginas_totales = (int)ceil((double)proceso_existente->tamanio / TAM_PAGINA);
 
@@ -216,6 +216,8 @@ void* procesar_conexion_memoria(void* void_args) {
                             sacar_del_swap(proceso_existente->pid, nro_pag);
                             proceso->bajadas_swap++;
                         }
+
+                        free(proceso);
                     }
                     
                     pthread_mutex_unlock(&mutex_memoria);

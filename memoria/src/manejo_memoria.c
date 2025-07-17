@@ -237,7 +237,6 @@ void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {
     uint32_t marco = obtener_marco_pagina(proceso, tlb->nro_pag);
 
     if (marco == UINT32_MAX) {
-        log_error(LOGGER_MEMORIA, "No se pudo actualizar: marco no encontrado para PID %d, página %d", tlb->pid, tlb->nro_pag);
         return;
     }
 

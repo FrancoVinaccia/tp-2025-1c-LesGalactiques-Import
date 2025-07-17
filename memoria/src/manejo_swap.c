@@ -16,7 +16,6 @@ t_administrador_swap* crear_administrador_swap(char* path) {
         log_error(LOGGER_MEMORIA, "No se pudo crear/abrir el archivo de swap");
     }
     
-    fseek(file, 0, SEEK_END);
     return swap;
 }
 
@@ -246,17 +245,29 @@ void leer_pagina_swap(uint32_t pid, uint32_t nro_pag, void* buffer) {
 void liberar_administrador_swap(t_administrador_swap* adm) {
     if (!adm) return;
     
-    // Liberar entradas swap
-    list_destroy_and_destroy_elements(adm->entradas_swap, free);
+    log_debug(LOGGER_MEMORIA, "Liberando recursos del swap");
+
+    // 1. Liberar entradas swap
+    if (adm->entradas_swap) {
+        list_destroy_and_destroy_elements(adm->entradas_swap, (void(*)(void*))free);
+        adm->entradas_swap = NULL;
+    }
     
-    // Liberar marcos libres
-    list_destroy(adm->marcos_libres);
+    // 2. Liberar marcos libres
+    if (adm->marcos_libres) {
+        list_destroy(adm->marcos_libres);
+        adm->marcos_libres = NULL;
+    }
     
-    // Liberar path
-    free(adm->path_swapfile);
+    // 3. Liberar path
+    if (adm->path_swapfile) {
+        free(adm->path_swapfile);
+        adm->path_swapfile = NULL;
+    }
     
-    // Destruir mutex
+    // 4. Destruir mutex
     pthread_mutex_destroy(&adm->mutex);
     
+    // 5. Liberar estructura principal
     free(adm);
 }
