@@ -80,6 +80,7 @@ int dump_memory_handler(uint32_t pid) {
     }
 
     fclose(f);
+    free(buffer_pagina);
     log_info(LOGGER_MEMORIA, "Dump de memoria generado correctamente para PID %d", pid);
     pthread_mutex_unlock(&mutex_memoria);
     return 1;

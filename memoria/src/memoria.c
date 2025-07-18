@@ -200,6 +200,9 @@ void* procesar_conexion_memoria(void* void_args) {
 
                             list_add(lista_procesos, proceso);
                             log_warning(LOGGER_MEMORIA, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", proceso->pid, proceso->tamanio);
+                        } else {
+                            free(proceso->path);
+                            free(proceso);
                         }
                         
                     } else {
@@ -217,6 +220,7 @@ void* procesar_conexion_memoria(void* void_args) {
                             proceso->bajadas_swap++;
                         }
 
+                        free(proceso->path);
                         free(proceso);
                     }
                     
@@ -317,6 +321,7 @@ void* procesar_conexion_memoria(void* void_args) {
                 proceso_contenido->lecturas ++;
 
                 free(pedido_contenido);
+                free(contenido);
                 break;
 
             case TLB_A_ACTUALIZAR:

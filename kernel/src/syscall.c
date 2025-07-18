@@ -26,7 +26,7 @@ void exit_proc(uint32_t pid) {
     t_pcb_kernel* pcb = obtener_proceso(pid);
     if(pcb == NULL) {
         pthread_mutex_unlock(&mutex_lista_proceso);
-        log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
+        //log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
         return;
     }
 

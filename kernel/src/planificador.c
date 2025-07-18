@@ -464,7 +464,7 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
                 rta_interrupcion = 0;
 
                 if(rta != 1) {
-                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    //log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
                     pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                     return;
                 }
