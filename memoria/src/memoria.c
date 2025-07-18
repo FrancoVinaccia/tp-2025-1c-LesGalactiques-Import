@@ -206,9 +206,8 @@ void* procesar_conexion_memoria(void* void_args) {
                         }
                         
                     } else {
-                        list_remove(lista_sus, posicion_lista_sus);
                         log_info(LOGGER_MEMORIA, "Se recibio un proceso que estaba en estado SUS: PID %d", proceso->pid);
-                        t_proceso_memoria* proceso_existente = obtener_proceso_memoria(proceso->pid);
+                        t_proceso_memoria* proceso_existente = list_remove(lista_sus, posicion_lista_sus);
                         proceso_existente->subidas_memoria++;
                         
                         int paginas_totales = (int)ceil((double)proceso_existente->tamanio / TAM_PAGINA);

@@ -159,7 +159,6 @@ void manejar_comu_dispatch() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_dispatch_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            if(cpu_terminada) break;
             log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE DISPATCH");
             break;
         }
@@ -204,7 +203,6 @@ void manejar_comu_interrupt() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_interrupt_kernel, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            if(cpu_terminada) break;
             log_error(LOGGER_CPU, "CLIENTE DESCONECTADO DE INTERRUPT");
             break;
         }

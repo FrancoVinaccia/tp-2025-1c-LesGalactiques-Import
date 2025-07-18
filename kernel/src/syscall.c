@@ -329,6 +329,7 @@ void dump_memory(t_pcb_kernel* pcb) {
 }
 
 void eliminar_io(int socket) {
+    pthread_mutex_lock(&mutex_lista_ios);
     log_info(LOGGER_KERNEL, "Eliminando IO con socket %d", socket);
     for(int i = 0; i < list_size(lista_ios); i++) {
         t_io* io = list_get(lista_ios, i);
@@ -352,7 +353,9 @@ void eliminar_io(int socket) {
             list_remove(lista_ios, i);
             free(io->nombre);
             free(io);
+            pthread_mutex_unlock(&mutex_lista_ios);
             return;
         }
     }
+    pthread_mutex_unlock(&mutex_lista_ios);
 }

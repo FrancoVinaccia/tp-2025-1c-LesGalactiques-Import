@@ -44,6 +44,7 @@ sem_t sem_sus_blocked;
 sem_t sem_interrupcion;
 
 pthread_mutex_t mutex_mensaje;
+pthread_mutex_t mutex_lista_ios;
 
 t_cpus* cpu_actual;
 int rta_proceso_memoria;
@@ -142,6 +143,7 @@ void iniciar_kernel() {
     pthread_mutex_init(&mutex_mensaje, NULL);
     pthread_mutex_init(&mutex_pid, NULL);
     pthread_mutex_init(&mutex_cola_sus_ready, NULL);
+    pthread_mutex_init(&mutex_lista_ios, NULL);
 }
 
 void iniciar_conexiones() {
@@ -646,6 +648,7 @@ void destruir_semaforos_y_mutexs() {
     pthread_mutex_destroy(&mutex_mensaje);
     pthread_mutex_destroy(&mutex_pid);
     pthread_mutex_destroy(&mutex_cola_sus_ready);
+    pthread_mutex_destroy(&mutex_lista_ios);
 
     log_info(LOGGER_KERNEL, "Se destruyeron los mutex y semaforos");
 }

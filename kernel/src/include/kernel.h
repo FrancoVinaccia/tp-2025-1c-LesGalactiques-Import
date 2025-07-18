@@ -41,6 +41,7 @@ extern sem_t sem_interrupcion;
 
 extern pthread_mutex_t mutex_mensaje;
 extern pthread_mutex_t mutex_cpu_actual;
+extern pthread_mutex_t mutex_lista_ios;
 
 extern t_list* lista_cpus;
 extern t_list* lista_procesos;
