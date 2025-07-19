@@ -374,12 +374,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 free(init->path);
                 free(init);
 
-                resetear_estimaciones(pcb);
-                sale_del_estado(pcb, EXEC);
-                mover_a_ready(pcb);
-                
-                marcar_cpu_libre(socket_cliente);
-                intentar_mover_a_execute();
+                enviar_proceso_cpu(socket_cliente, pcb);
                 break;
 
             case SYSCALL_IO:
