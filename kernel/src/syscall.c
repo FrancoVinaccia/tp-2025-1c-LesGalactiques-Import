@@ -227,6 +227,7 @@ void mover_a_suspend_blocked(uint32_t pid){
                 pthread_mutex_unlock(&mutex_mensaje);
                 return;
             }
+            
             rta_liberar_espacio = 0;
             pthread_mutex_unlock(&mutex_mensaje);
 
