@@ -69,6 +69,7 @@ typedef struct {
 typedef struct {
     uint32_t pid;
     char* nombre_io;
+    int socket;
 } t_temporizador;
 
 typedef struct {

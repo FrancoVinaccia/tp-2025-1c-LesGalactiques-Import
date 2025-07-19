@@ -93,21 +93,22 @@ void syscall_io(t_syscall_io* pcb_io) {
         list_add(cola_blocked, pcb);
         pthread_mutex_unlock(&mutex_cola_blocked);
 
+        empezar_contador_suspension(pcb_io->pid, io);
         entra_a_nuevo_estado(pcb, BLOCKED);
         log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", pcb_io->nombre_io);
-        empezar_contador_suspension(pcb_io->pid, io->nombre);
     } else {
-        io->esta_ocupada = true;
-        io->pid_ejecutado = pcb_io->pid;
-        enviar_peticion_io(io->socket, PETICION_IO, pcb_io->pid, pcb_io->milisegundos);
-
         pthread_mutex_lock(&mutex_cola_blocked);
         list_add(cola_blocked, pcb);
         pthread_mutex_unlock(&mutex_cola_blocked);
 
+        empezar_contador_suspension(pcb_io->pid, io);
         entra_a_nuevo_estado(pcb, BLOCKED);
 
-        empezar_contador_suspension(pcb_io->pid, io->nombre);
+        io->esta_ocupada = true;
+        io->pid_ejecutado = pcb_io->pid;
+        enviar_peticion_io(io->socket, PETICION_IO, pcb_io->pid, pcb_io->milisegundos);
+
+
         log_warning(LOGGER_KERNEL, "## (<%d>) - Bloqueado por IO: <%s>", pcb_io->pid, io->nombre);
         
         free(pcb_io->nombre_io);
@@ -165,11 +166,12 @@ t_pcb_kernel* obtener_proceso(uint32_t pid) {
     return pcb;
 }
 
-void empezar_contador_suspension(uint32_t pid, char* io) {
+void empezar_contador_suspension(uint32_t pid, t_io* io) {
     pthread_t hilo_temporizador;
     t_temporizador* temp = malloc(sizeof(t_temporizador));
     temp->pid = pid;
-    temp->nombre_io = strdup(io);
+    temp->nombre_io = strdup(io->nombre);
+    temp->socket = io->socket;
 
     if(pthread_create(&hilo_temporizador, NULL, ejecutar_temporizador, (void*)temp) != 0) {
         log_error(LOGGER_KERNEL, "Error al hacer el hilo temporizador");
@@ -181,13 +183,10 @@ void empezar_contador_suspension(uint32_t pid, char* io) {
 
 void* ejecutar_temporizador(void* args) {
     t_temporizador* temp = (t_temporizador*) args;
-
     usleep(TIEMPO_SUSPENSION * 1000);
 
     if(esta_blockeado(temp->pid)) {
-        pthread_mutex_lock(&mutex_cola_blocked);
         mover_a_suspend_blocked(temp->pid);
-        pthread_mutex_unlock(&mutex_cola_blocked);
     }
 
     free(temp->nombre_io);
@@ -217,7 +216,7 @@ void mover_a_suspend_blocked(uint32_t pid){
             
             entra_a_nuevo_estado(pcb, SUSP_BLOCKED);
 
-            log_warning(LOGGER_KERNEL, "El proceso %d entro a SUSP_BLOCKED", pid);
+            log_error(LOGGER_KERNEL, "El proceso %d entro a SUSP_BLOCKED", pid);
                 
             enviar_sus_blocked(socket_memoria, pid);
 
@@ -231,6 +230,7 @@ void mover_a_suspend_blocked(uint32_t pid){
             rta_liberar_espacio = 0;
             pthread_mutex_unlock(&mutex_mensaje);
 
+            log_info(LOGGER_KERNEL, "Se esta tratando de inicializar");
             intentar_inicializar_proceso_new(false);
         }
     }
@@ -295,17 +295,12 @@ void ejecutar_io_pcb_bloqueado(t_io* io) {
         io->pid_ejecutado = pcb_bloqueado->pid;
         enviar_peticion_io(io->socket, PETICION_IO, pcb_bloqueado->pid, pcb_bloqueado->milisegundos);
 
-        empezar_contador_suspension(pcb_bloqueado->pid, io->nombre);
+        empezar_contador_suspension(pcb_bloqueado->pid, io);
         log_info(LOGGER_KERNEL, "Se va a mimir");
     } else{
         io->esta_ocupada = false;
         io->pid_ejecutado = UINT32_MAX;
         log_info(LOGGER_KERNEL, "La IO %s se libera", io->nombre);
-
-        // if(esperando_fin_io) {
-        //     esperando_fin_io = false;
-        //     sem_post(&sem_io);
-        // }
     }
 }
 
