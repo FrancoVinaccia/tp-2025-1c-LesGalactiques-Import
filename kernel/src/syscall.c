@@ -223,7 +223,7 @@ void mover_a_suspend_blocked(uint32_t pid){
             sem_wait(&sem_liberar_espacio);
             pthread_mutex_lock(&mutex_mensaje);
             if(rta_liberar_espacio == 0){
-                log_error(LOGGER_KERNEL, "Error al liberar el espacio");
+                //log_error(LOGGER_KERNEL, "Error al liberar el espacio");
                 pthread_mutex_unlock(&mutex_mensaje);
                 return;
             }
