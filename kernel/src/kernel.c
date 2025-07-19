@@ -72,6 +72,7 @@ int main(int argc, char* argv[]){
     inicializar_config(config);
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
+    
     iniciar_conexiones();
     iniciar_kernel();
 
