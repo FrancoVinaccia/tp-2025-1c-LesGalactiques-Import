@@ -95,7 +95,7 @@ void syscall_io(t_syscall_io* pcb_io) {
 
         entra_a_nuevo_estado(pcb, BLOCKED);
         log_info(LOGGER_KERNEL, "IO %s ocupada, se queda bloqueado", pcb_io->nombre_io);
-        empezar_contador_suspension(pcb->pid, io->nombre);
+        empezar_contador_suspension(pcb_io->pid, io->nombre);
     } else {
         io->esta_ocupada = true;
         io->pid_ejecutado = pcb_io->pid;
