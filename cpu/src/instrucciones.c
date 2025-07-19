@@ -19,7 +19,7 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     hay_interrupcion = false;
     pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
-        usleep(RETARDO_CACHE * 1000);
+
 
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
