@@ -106,5 +106,6 @@ extern t_administrador_swap* administrador_swap;
 void destruir_semaforos_y_mutexs();
 void limpiar_y_destruir_listas();
 void terminar_memoria();
+void escribir_ips(char* , char* , char* , char* );
 
 #endif //MEMORIA_H_

@@ -70,6 +70,7 @@ int main(int argc, char* argv[]){
     int tamanio_proceso = atoi(argv[4]);
     
     inicializar_config(config);
+    log_info(LOGGER_KERNEL, "IP KERNEL: %s, IP MEMORIA %s", IP_KERNEL, IP_MEMORIA);
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
     
@@ -98,8 +99,9 @@ void inicializar_config(char* arg){
 
     LOGGER_KERNEL = iniciar_logger("kernel.log", "KERNEL");
     CONFIG_KERNEL = iniciar_config(config_path, "KERNEL");
+
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
     
-    IP_MEMORIA = config_get_string_value(CONFIG_KERNEL, "IP_MEMORIA");
     PUERTO_MEMORIA = config_get_string_value(CONFIG_KERNEL, "PUERTO_MEMORIA");
     PUERTO_ESCUCHA_DISPATCH = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_DISPATCH");
     PUERTO_ESCUCHA_INTERRUPT = config_get_string_value(CONFIG_KERNEL, "PUERTO_ESCUCHA_INTERRUPT");
@@ -111,7 +113,8 @@ void inicializar_config(char* arg){
     TIEMPO_SUSPENSION = config_get_int_value(CONFIG_KERNEL,"TIEMPO_SUSPENSION");
     LOG_LEVEL = config_get_string_value(CONFIG_KERNEL, "LOG_LEVEL");
 
-    IP_KERNEL = config_get_string_value(CONFIG_KERNEL, "IP_KERNEL");
+    IP_MEMORIA = config_get_string_value(CONFIG_PATH, "IP_MEMORIA");
+    IP_KERNEL = config_get_string_value(CONFIG_PATH, "IP_KERNEL");
 }
 
 void iniciar_kernel() {

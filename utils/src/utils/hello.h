@@ -107,6 +107,8 @@ typedef enum {
     EXIT
 } t_estado;
 
+extern char* IPS_PATH;
+
 char* estado_a_string(t_estado);
 
 // Funciones Conexiones

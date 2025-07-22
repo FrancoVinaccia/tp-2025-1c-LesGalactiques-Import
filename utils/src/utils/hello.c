@@ -1,5 +1,7 @@
 #include <utils/hello.h>
 
+char* IPS_PATH = "../../utils/ips.config";
+
 char* estado_a_string(t_estado estado) {
 	switch (estado) {
 		case NEW: return "NEW";

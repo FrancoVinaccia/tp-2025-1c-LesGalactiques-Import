@@ -6,6 +6,7 @@ pthread_t hilo_com_memoria;
 
 t_log* LOGGER_CPU;
 t_config* CONFIG_CPU;
+t_config* CONFIG_PATH;
 
 char* IP_MEMORIA;
 char* PUERTO_MEMORIA;
@@ -54,6 +55,8 @@ int main(int argc, char* argv[]) {
     
     inicializar_config(config);
     log_info(LOGGER_CPU, "INICIANDO CPU \n");
+    log_info(LOGGER_CPU, "IP_KERNEL: %s", IP_KERNEL);
+    log_info(LOGGER_CPU, "IP_MEMORIA: %s", IP_MEMORIA);
 
     iniciar_conexiones();
     iniciar_cpu();
@@ -73,9 +76,11 @@ void inicializar_config(char* arg) {
     LOGGER_CPU = iniciar_logger("cpu.log", "CPU");
     CONFIG_CPU = iniciar_config(config_path, "CPU");
 
-    IP_MEMORIA = config_get_string_value(CONFIG_CPU, "IP_MEMORIA");
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
+
+    IP_MEMORIA = config_get_string_value(CONFIG_PATH, "IP_MEMORIA");
     PUERTO_MEMORIA = config_get_string_value(CONFIG_CPU, "PUERTO_MEMORIA");
-    IP_KERNEL = config_get_string_value(CONFIG_CPU, "IP_KERNEL");
+    IP_KERNEL = config_get_string_value(CONFIG_PATH, "IP_KERNEL");
     PUERTO_KERNEL_DISPATCH = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_DISPATCH");
     PUERTO_KERNEL_INTERRUPT = config_get_string_value(CONFIG_CPU, "PUERTO_KERNEL_INTERRUPT");
     ENTRADAS_TLB = config_get_int_value(CONFIG_CPU, "ENTRADAS_TLB");

@@ -24,6 +24,7 @@ int main(int argc, char* argv[]) {
 
     inicializar_config("io");
     log_info(LOGGER_IO, "INICIANDO IO \n");
+    log_info(LOGGER_IO, "IP_KERNEL: %s", IP_KERNEL);
 
     nombre_io = argv[1];
     iniciar_conexiones(nombre_io);
@@ -41,8 +42,10 @@ void inicializar_config(char* arg){
 
     LOGGER_IO = iniciar_logger("io.log", "IO");
     CONFIG_IO = iniciar_config(config_path, "IO");
+
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
     
-    IP_KERNEL = config_get_string_value(CONFIG_IO, "IP_KERNEL");
+    IP_KERNEL = config_get_string_value(CONFIG_PATH, "IP_KERNEL");
     PUERTO_KERNEL = config_get_string_value(CONFIG_IO, "PUERTO_KERNEL");
     LOG_LEVEL = config_get_string_value(CONFIG_IO, "LOG_LEVEL");
 }
