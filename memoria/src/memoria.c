@@ -4,6 +4,7 @@ pthread_t hilo_server;
 
 t_log* LOGGER_MEMORIA;
 t_config* CONFIG_MEMORIA;
+t_config* CONFIG_PATH;
 
 char* PUERTO_ESCUCHA;
 int TAM_MEMORIA;
@@ -34,13 +35,27 @@ t_administrador_swap* administrador_swap;
 
 int main(int argc, char* argv[]) {
 
+    if(argc < 2) return -1;
+    if(strcmp(argv[1], "IPS") == 0) {
+        if(argc != 6) {
+            printf("Uso: %s IPS [IP_MEMORIA] [IP_KERNEL] [IP_IO] [IP_CPU]", argv[0]);
+            return -1;
+        }
+
+        escribir_ips(argv[2], argv[3], argv[4], argv[5]);
+
+        return 0;
+    }
+
     if(argc != 2) {
         printf("Uso: %s [config] \n", argv[0]);
         return -1;
     }
 
     inicializar_config(argv[1]);
+    
     log_info(LOGGER_MEMORIA, "INICIANDO MEMORIA \n");
+    log_info(LOGGER_MEMORIA, "IP_MEMORIA: %s", IP_MEMORIA);
 
     iniciar_conexiones();
     iniciar_memoria();
@@ -58,6 +73,8 @@ void inicializar_config(char* arg) {
 
     LOGGER_MEMORIA = iniciar_logger("memoria.log", "MEMORIA");
     CONFIG_MEMORIA = iniciar_config(config_path, "MEMORIA");
+    
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
 
     PUERTO_ESCUCHA = config_get_string_value(CONFIG_MEMORIA, "PUERTO_ESCUCHA");
     TAM_MEMORIA = config_get_int_value(CONFIG_MEMORIA, "TAM_MEMORIA");
@@ -71,7 +88,7 @@ void inicializar_config(char* arg) {
     DUMP_PATH = config_get_string_value(CONFIG_MEMORIA, "DUMP_PATH");
     PATH_INSTRUCCIONES = config_get_string_value(CONFIG_MEMORIA, "PATH_INSTRUCCIONES");
 
-    IP_MEMORIA = config_get_string_value(CONFIG_MEMORIA, "IP_MEMORIA");
+    IP_MEMORIA = config_get_string_value(CONFIG_PATH, "IP_MEMORIA");
 }
 
 void iniciar_conexiones() {
@@ -419,4 +436,19 @@ void terminar_memoria() {
     log_warning(LOGGER_MEMORIA, "Memoria terminada exitosamente");
     log_destroy(LOGGER_MEMORIA);
     exit(EXIT_SUCCESS);
+}
+
+void escribir_ips(char* ip_memoria, char* ip_kernel, char* ip_io, char* ip_cpu) {
+    FILE* archivo = fopen("../../utils/ips.config", "w");
+    if (archivo == NULL) {
+        perror("Error al abrir el archivo de configuración");
+        exit(EXIT_FAILURE);
+    }
+
+    fprintf(archivo, "IP_KERNEL=%s\n", ip_kernel);
+    fprintf(archivo, "IP_MEMORIA=%s\n", ip_memoria);
+    fprintf(archivo, "IP_IO=%s\n", ip_io);
+    fprintf(archivo, "IP_CPU=%s\n", ip_cpu);
+
+    fclose(archivo);
 }
