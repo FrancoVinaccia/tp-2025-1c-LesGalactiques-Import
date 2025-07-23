@@ -369,14 +369,19 @@ void* procesar_conexion_dispatch(void* void_args) {
                 t_init_proc* init = recibir_init_proc(socket_cliente);
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Solicitó syscall: <INIT_PROC>", init->pid);
 
-                eliminar_pcb_lista(cola_exec, init->pid);
-
                 t_pcb_kernel* pcb = obtener_proceso(init->pid);
                 pcb->pc = init->pc;
 
-                init_proc(init->path, init->tamanio);
+                t_pcb_kernel* pcb_inicializado = init_proc(init->path, init->tamanio);
                 free(init->path);
                 free(init);
+
+                if(pcb_inicializado) {
+                    int desalojo = manejar_srt(pcb_inicializado);
+                    if(desalojo == 1) {
+                        if(esta_en_lista(pcb->pid, cola_exec)) break;
+                    }
+                }
 
                 enviar_proceso_cpu(socket_cliente, pcb);
                 break;

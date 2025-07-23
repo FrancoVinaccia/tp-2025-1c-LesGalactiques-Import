@@ -3,7 +3,7 @@
 
 extern int aux_io;
 
-void init_proc(char*, int);
+t_pcb_kernel* init_proc(char*, int);
 void exit_proc(uint32_t);
 void syscall_io(t_syscall_io*);
 void empezar_contador_suspension(uint32_t, t_io*);

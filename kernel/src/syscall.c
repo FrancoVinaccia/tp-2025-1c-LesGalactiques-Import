@@ -2,7 +2,7 @@
 
 int aux_io = 0;
 
-void init_proc(char* path, int tamanio) {
+t_pcb_kernel* init_proc(char* path, int tamanio) {
     t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
 
     pthread_mutex_lock(&mutex_cola_sus_ready);
@@ -12,13 +12,16 @@ void init_proc(char* path, int tamanio) {
         pthread_mutex_unlock(&mutex_cola_new);
         if(inicializar_proceso(nuevo_pcb) == 0) {
             log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
+        } else {
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
+            return nuevo_pcb;
         }
-        pthread_mutex_unlock(&mutex_cola_sus_ready);
     } else {
         pthread_mutex_unlock(&mutex_cola_new);
         pthread_mutex_unlock(&mutex_cola_sus_ready);
-        return;
     }
+    return NULL;
 }
 
 void exit_proc(uint32_t pid) {

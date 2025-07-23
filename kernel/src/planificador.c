@@ -420,13 +420,13 @@ uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estim
     return (ALFA * ejecucion_anterior) + ((1 - ALFA) * estimacion_anterior);
 }
 
-void manejar_srt(t_pcb_kernel* pcb_entrante) {
+int manejar_srt(t_pcb_kernel* pcb_entrante) {
     if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
         pthread_mutex_lock(&mutex_lista_cpus);
         t_cpus* cpu_libre = obtener_cpu_libre();
         pthread_mutex_unlock(&mutex_lista_cpus);
         
-        if(cpu_libre) return;
+        if(cpu_libre) return -1;
 
         uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
 
@@ -454,7 +454,7 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
                 t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
                 if(cpu_liberada == NULL) {
                     log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_actual->pid);
-                    return;
+                    return -1;
                 }
                 pthread_mutex_lock(&cpu_liberada->mutex_cpu);
 
@@ -464,16 +464,16 @@ void manejar_srt(t_pcb_kernel* pcb_entrante) {
                 rta_interrupcion = 0;
 
                 if(rta != 1) {
-                    //log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
                     pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
-                    return;
+                    return -1;
                 }
 
                 eliminar_pcb_lista(cola_ready, pcb_entrante->pid);
                 ejecutar_proceso(cpu_liberada, pcb_entrante);
                 pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                 
-                return;
+                return 1;
             }            
         }
         pthread_mutex_unlock(&mutex_cola_exec);
@@ -546,3 +546,12 @@ uint32_t calcular_dif_tiempos(uint32_t tiempo_inicial, uint32_t tiempo_final) {
     return tiempo_final - tiempo_inicial;
 }
 
+bool esta_en_lista(uint32_t pid, t_list* lista) {
+    for(int i=0; i < list_size(lista); i++) {
+        t_pcb_kernel* pcb_actual = list_get(lista, i);
+        if(pcb_actual->pid == pid) {
+            return true;
+        }
+    }
+    return false;
+}
