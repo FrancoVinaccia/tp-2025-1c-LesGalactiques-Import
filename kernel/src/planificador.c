@@ -320,10 +320,8 @@ int intentar_inicializar_proceso_new(bool sus) {
 t_pcb_kernel* obtener_proceso_new() {
     if (strcmp(ALGORITMO_COLA_NEW, "FIFO") == 0) {
         if(list_size(cola_sus_ready) > 0) {
-            log_info(LOGGER_KERNEL, "SUS");
             return list_get(cola_sus_ready, 0);
         } else if (list_size(cola_new) > 0) {
-            log_info(LOGGER_KERNEL, "NEW");
             return list_get(cola_new, 0);
         }
     } else if(strcmp(ALGORITMO_COLA_NEW, "PMCP") == 0) {

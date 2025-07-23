@@ -29,7 +29,7 @@ void exit_proc(uint32_t pid) {
     t_pcb_kernel* pcb = obtener_proceso(pid);
     if(pcb == NULL) {
         pthread_mutex_unlock(&mutex_lista_proceso);
-        //log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
+        log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
         return;
     }
 
@@ -226,7 +226,7 @@ void mover_a_suspend_blocked(uint32_t pid){
             sem_wait(&sem_liberar_espacio);
             pthread_mutex_lock(&mutex_mensaje);
             if(rta_liberar_espacio == 0){
-                //log_error(LOGGER_KERNEL, "Error al liberar el espacio");
+                log_error(LOGGER_KERNEL, "Error al liberar el espacio");
                 pthread_mutex_unlock(&mutex_mensaje);
                 return;
             }

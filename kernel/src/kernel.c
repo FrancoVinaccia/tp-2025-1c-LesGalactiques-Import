@@ -379,7 +379,10 @@ void* procesar_conexion_dispatch(void* void_args) {
                 if(pcb_inicializado) {
                     int desalojo = manejar_srt(pcb_inicializado);
                     if(desalojo == 1) {
-                        if(esta_en_lista(pcb->pid, cola_exec)) break;
+                        if(!esta_en_lista(pcb->pid, cola_exec)) {
+                            log_info(LOGGER_KERNEL, "El proceso que hizo INIT_PROC fue desalojado");
+                            break
+                        };
                     }
                 }
 
