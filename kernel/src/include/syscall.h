@@ -2,6 +2,7 @@
 #define SYSCALL_H_
 
 extern int aux_io;
+extern t_list* lista_terminados;
 
 t_pcb_kernel* init_proc(char*, int);
 void exit_proc(uint32_t);

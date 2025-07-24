@@ -73,7 +73,6 @@ int main(int argc, char* argv[]){
     log_info(LOGGER_KERNEL, "IP KERNEL: %s, IP MEMORIA %s", IP_KERNEL, IP_MEMORIA);
     log_info(LOGGER_KERNEL, "Iniciando KERNEL \n");
     
-    
     iniciar_conexiones();
     iniciar_kernel();
 
@@ -136,6 +135,7 @@ void iniciar_kernel() {
     cola_blocked = list_create();
     cola_sus_blocked = list_create();
     cola_sus_ready = list_create();
+    lista_terminados = list_create();
 
     pthread_mutex_init(&mutex_colas, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
@@ -381,8 +381,8 @@ void* procesar_conexion_dispatch(void* void_args) {
                     if(desalojo == 1) {
                         if(!esta_en_lista(pcb->pid, cola_exec)) {
                             log_info(LOGGER_KERNEL, "El proceso que hizo INIT_PROC fue desalojado");
-                            break
-                        };
+                            break;
+                        }
                     }
                 }
 
@@ -691,6 +691,8 @@ void limpiar_y_destruir_listas() {
         free(io);
     }
     list_destroy(lista_ios);
+
+    list_destroy_and_destroy_elements(lista_terminados, free);
 
     log_info(LOGGER_KERNEL, "Se destruyeron las listas");
 }

@@ -403,6 +403,7 @@ void limpiar_y_destruir_listas() {
 
 
 void terminar_memoria() {
+    if(memoria_terminada) return;
     memoria_terminada = true;
     log_info(LOGGER_MEMORIA, "Iniciando terminación de memoria");
 

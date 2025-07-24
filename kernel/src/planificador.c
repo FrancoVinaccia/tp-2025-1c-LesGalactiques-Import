@@ -210,6 +210,7 @@ void intentar_mover_a_execute() {
 // si cola_blocked = 0 => lista de bloqueados por ios = 0
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
+    log_info(LOGGER_KERNEL, "Hay %d proceso en cola_ready", list_size(cola_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && list_size(cola_blocked) == 0 && list_size(cola_sus_blocked) == 0;
 }
 
