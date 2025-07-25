@@ -113,6 +113,8 @@ void iniciar_memoria() {
 
     pthread_mutex_init(&mutex_memoria, NULL);
     administrador_swap = crear_administrador_swap(PATH_SWAPFILE);
+
+    limpiar_carpeta(DUMP_PATH);
 }
 
 void* escuchar_memoria() {

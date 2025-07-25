@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-void limpiar_capeta(char* path) {
+void limpiar_carpeta(char* path) {
     DIR* dir = opendir(path);
     if (!dir) return;  // Si no existe la carpeta, no hacemos nada
 
@@ -35,8 +35,6 @@ int dump_memory_handler(uint32_t pid) {
         } else {
             log_info(LOGGER_MEMORIA, "Directorio '%s' creado con éxito.\n", DUMP_PATH);
         }
-    } else {
-        limpiar_capeta(DUMP_PATH); 
     }
 
     FILE* f = fopen(path_dump, "wb");
