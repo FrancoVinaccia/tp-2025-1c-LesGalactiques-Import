@@ -135,7 +135,6 @@ void iniciar_kernel() {
     cola_blocked = list_create();
     cola_sus_blocked = list_create();
     cola_sus_ready = list_create();
-    lista_terminados = list_create();
 
     pthread_mutex_init(&mutex_colas, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
@@ -691,8 +690,6 @@ void limpiar_y_destruir_listas() {
         free(io);
     }
     list_destroy(lista_ios);
-
-    list_destroy_and_destroy_elements(lista_terminados, free);
 
     log_info(LOGGER_KERNEL, "Se destruyeron las listas");
 }

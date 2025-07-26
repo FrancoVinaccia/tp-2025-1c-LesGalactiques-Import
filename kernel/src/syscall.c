@@ -1,7 +1,6 @@
 #include "include/gestor.h"
 
 int aux_io = 0;
-t_list* lista_terminados;
 
 t_pcb_kernel* init_proc(char* path, int tamanio) {
     t_pcb_kernel* nuevo_pcb = crear_proceso(path, tamanio);
@@ -26,19 +25,13 @@ t_pcb_kernel* init_proc(char* path, int tamanio) {
 }
 
 void exit_proc(uint32_t pid) {
-    if(list_find(lista_terminados, (void*) &pid) != NULL) {
-        log_warning(LOGGER_KERNEL, "El proceso %d ya ha sido finalizado", pid);
-        return;
-    }
-
-    log_error(LOGGER_KERNEL, "Se esta tratando de finalizar el proceso %d", pid);
     pthread_mutex_lock(&mutex_lista_proceso);
     t_pcb_kernel* pcb = obtener_proceso(pid);
     if(pcb == NULL) {
         pthread_mutex_unlock(&mutex_lista_proceso);
-        log_error(LOGGER_KERNEL, "No existe el proceso con PID %d", pid);
         return;
     }
+    log_error(LOGGER_KERNEL, "Se esta tratando de finalizar el proceso %d", pid);
 
     entra_a_nuevo_estado(pcb, EXIT);
 
@@ -76,7 +69,6 @@ void exit_proc(uint32_t pid) {
     pthread_mutex_lock(&mutex_mensaje); 
     if(rta_liberar_espacio == 1) {
         log_info(LOGGER_KERNEL, "## (<%d>) - Finaliza el proceso", pid);
-        list_add(lista_terminados, &pid);
     } else {
         log_error(LOGGER_KERNEL, "Error al finalizar el proceso %d", pid);
     }

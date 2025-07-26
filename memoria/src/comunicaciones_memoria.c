@@ -88,7 +88,6 @@ t_pedido_marco* deserializar_pedido_marco(t_buffer* buffer) {
     for(int i=0; i < CANTIDAD_NIVELES; i++) {
         memcpy(&pedido->entradas_tablas[i], stream + desplazamiento, sizeof(uint32_t));
         desplazamiento += sizeof(uint32_t);
-        log_info(LOGGER_MEMORIA, "Entrada tabla %d: %d", i, pedido->entradas_tablas[i]);
     }
 
     memcpy(&pedido->desplazamiento, stream + desplazamiento, sizeof(uint32_t));

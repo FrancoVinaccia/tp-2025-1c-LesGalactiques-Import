@@ -166,18 +166,6 @@ void intentar_mover_a_execute() {
             continue;
         }
 
-        // pthread_mutex_lock(&mutex_colas);
-        // if(verificar_colas()) {
-        //     log_warning(LOGGER_KERNEL, "No hay procesos en READY ni ejecutandose");
-        //     log_warning(LOGGER_KERNEL, "Pero hay al menos uno bloqueado por IO, se esperara a que termine");
-        //     esperando_fin_io = true;
-        //     pthread_mutex_unlock(&mutex_colas);
-        //     pthread_mutex_unlock(&cpu_libre->mutex_cpu);
-        //     sem_wait(&sem_io);
-        //     return;
-        // }
-        // pthread_mutex_unlock(&mutex_colas);
-
         if(verificar_colas()) {
             log_warning(LOGGER_KERNEL, "No hay procesos en READY ni en EXECUTE ni en BLOCKED"); 
             log_warning(LOGGER_KERNEL, "Se termina el programa");
@@ -197,10 +185,10 @@ void intentar_mover_a_execute() {
         ejecutar_proceso(cpu_libre, pcb);
 
         if(no_hay_procesos()) {
-        log_info(LOGGER_KERNEL, "No hay procesos en el sistema. Terminando kernel...");
-        terminar_kernel();
-        return;
-    }
+            log_info(LOGGER_KERNEL, "No hay procesos en el sistema. Terminando kernel...");
+            terminar_kernel();
+            return;
+        }
 
         pthread_mutex_unlock(&cpu_libre->mutex_cpu);  // 🔐 Unlock solo después de marcarla como ocupada
     }
@@ -211,6 +199,7 @@ void intentar_mover_a_execute() {
 // lista de bloqueados por ios = 0 no asegura que no haya procesos en cola_blocked
 bool verificar_colas() {
     log_info(LOGGER_KERNEL, "Hay %d proceso en cola_ready", list_size(cola_ready));
+    log_info(LOGGER_KERNEL, "Hay %d proceso en cola_new y %d en sus_ready", list_size(cola_new), list_size(cola_sus_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0 && list_size(cola_blocked) == 0 && list_size(cola_sus_blocked) == 0;
 }
 
@@ -242,7 +231,8 @@ void ejecutar_proceso(t_cpus* cpu_libre, t_pcb_kernel* pcb) {
     list_add(cola_exec, pcb);
     pthread_mutex_unlock(&mutex_cola_exec);
 
-    modificar_estado_cpu(cpu_libre, pcb->pid);
+    cpu_libre->esta_ocupada = true;
+    cpu_libre->pid_ejecutado = pcb->pid;
 
     enviar_proceso_cpu(cpu_libre->socket_cpu_dispatch, pcb);
 
@@ -477,6 +467,7 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
         }
         pthread_mutex_unlock(&mutex_cola_exec);
     }
+    return -1;
 }
 
 t_cpus* manejar_interrupcion_por_desalojo(uint32_t pid_desalojado) {
