@@ -294,6 +294,7 @@ void manejar_comu_memoria() {
 
             case RESPUESTA_PROCESO:
                 int rta_p = recibir_entero(socket_memoria);
+                log_error(LOGGER_KERNEL, "SE RECIBIO EL ENTERO %d DE MEMORIA COMO RTA DE QCYO", rta_p);
 
                 pthread_mutex_lock(&mutex_mensaje);
                 rta_proceso_memoria = rta_p;
