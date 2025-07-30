@@ -54,6 +54,7 @@ bool esperando_fin_io = false;
 int rta_interrupcion;
 
 bool kernel_terminado = false;
+bool general = false;
 
 int cant_cpus = 0;
 
@@ -114,6 +115,8 @@ void inicializar_config(char* arg){
 
     IP_MEMORIA = config_get_string_value(CONFIG_PATH, "IP_MEMORIA");
     IP_KERNEL = config_get_string_value(CONFIG_PATH, "IP_KERNEL");
+
+    general = strcmp(arg, "general") == 0;
 }
 
 void iniciar_kernel() {
@@ -375,7 +378,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 free(init->path);
                 free(init);
 
-                if(pcb_inicializado) {
+                if(pcb_inicializado && general) {
                     int desalojo = manejar_srt(pcb_inicializado);
                     if(desalojo == 1) {
                         if(!esta_en_lista(pcb->pid, cola_exec)) {
