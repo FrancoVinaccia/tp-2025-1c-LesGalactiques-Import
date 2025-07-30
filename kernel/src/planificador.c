@@ -98,17 +98,12 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
     pthread_mutex_unlock(&mutex_mensaje);
 
     if(mensaje_proceso == 1) {
-        pthread_mutex_lock(&mutex_cola_new);
         int se_removio_new = eliminar_pcb_lista(cola_new, pcb->pid);
-        pthread_mutex_unlock(&mutex_cola_new);
         
         if(se_removio_new == 1) {
             sale_del_estado(pcb, NEW);
         } else {
-            pthread_mutex_lock(&mutex_cola_sus_ready);
             int se_removio_sus = eliminar_pcb_lista(cola_sus_ready, pcb->pid);
-            pthread_mutex_unlock(&mutex_cola_sus_ready);
-            
             if(se_removio_sus == 1) {
                 sale_del_estado(pcb, SUSP_READY);
             } else {
@@ -285,12 +280,12 @@ int intentar_inicializar_proceso_new(bool sus) {
             return -1;
         }
 
-        pthread_mutex_unlock(&mutex_cola_new);
-        pthread_mutex_unlock(&mutex_cola_sus_ready);
-
         if(inicializar_proceso(pcb_actual) == 0) {
             log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
         }
+
+        pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
 
         if(esperando_fin_io) {
             log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
