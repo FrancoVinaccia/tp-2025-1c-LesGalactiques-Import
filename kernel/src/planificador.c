@@ -136,8 +136,10 @@ void mover_a_ready(t_pcb_kernel* pcb) {
 }
 
 int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
+    log_info(LOGGER_KERNEL, "pid a comparar: %d",pid);
     for(int i=0; i < list_size(lista); i++) {
         t_pcb_kernel* pcb_actual = list_get(lista, i);
+        log_info(LOGGER_KERNEL, "PID de PCB: %d",pcb_actual->pid);
         if(pcb_actual->pid == pid){
             list_remove(lista, i);
             return 1;
