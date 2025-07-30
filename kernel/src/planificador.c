@@ -263,53 +263,43 @@ void marcar_cpu_libre(int socket_cliente) {
 
 // ALGORITMO COLA NEW
 int intentar_inicializar_proceso_new(bool sus) {
+    pthread_mutex_lock(&mutex_cola_sus_ready);
+    pthread_mutex_lock(&mutex_cola_new);
 
-    while(1){
-        pthread_mutex_lock(&mutex_cola_sus_ready);
-        pthread_mutex_lock(&mutex_cola_new);
+    if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
 
-        if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
-
-            t_pcb_kernel* pcb_actual = obtener_proceso_new();
-            if(pcb_actual == NULL) {
-                log_info(LOGGER_KERNEL, "No hay procesos para inicializar");
-                pthread_mutex_unlock(&mutex_cola_new);
-                pthread_mutex_unlock(&mutex_cola_sus_ready);
-                return -1;
-            }
-
-            if(inicializar_proceso(pcb_actual) == 0) {
-                log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
-
+        t_pcb_kernel* pcb_actual = obtener_proceso_new();
+        if(pcb_actual == NULL) {
+            log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
             pthread_mutex_unlock(&mutex_cola_new);
             pthread_mutex_unlock(&mutex_cola_sus_ready);
-
             return -1;
-            }
+        }
 
-            pthread_mutex_unlock(&mutex_cola_new);
-            pthread_mutex_unlock(&mutex_cola_sus_ready);
+        if(inicializar_proceso(pcb_actual) == 0) {
+            log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
+        }
 
-            if(esperando_fin_io) {
-                log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
-                esperando_fin_io = false;
-                sem_post(&sem_io);
-                return -1;
-            } else {
-                if(sus) manejar_srt(pcb_actual);
-                intentar_mover_a_execute();
-                
-                if (!general) return 1;
-            }
+        pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
 
+        if(esperando_fin_io) {
+            log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
+            esperando_fin_io = false;
+            sem_post(&sem_io);
+            return -1;
         } else {
-            pthread_mutex_unlock(&mutex_cola_new);
-            pthread_mutex_unlock(&mutex_cola_sus_ready);
+            if(sus) manejar_srt(pcb_actual);
             intentar_mover_a_execute();
             return 1;
         }
+
+    } else {
+        pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
+        intentar_mover_a_execute();
+        return 1;
     }
-    
 
 }
 
