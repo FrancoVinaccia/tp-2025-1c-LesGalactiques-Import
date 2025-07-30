@@ -49,6 +49,8 @@ extern t_list* lista_ios;
 
 extern int cant_cpus;
 
+extern bool general;
+
 typedef struct {
     char* nombre;
     int socket_cpu_dispatch;

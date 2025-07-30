@@ -107,7 +107,6 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
             if(se_removio_sus == 1) {
                 sale_del_estado(pcb, SUSP_READY);
             } else {
-                log_error(LOGGER_KERNEL,"entra al primer return 0");
                 return 0;
             }
         }
@@ -117,7 +116,6 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
         mover_a_ready(pcb);
         return 1;
     } else {
-        log_error(LOGGER_KERNEL,"entra al segundo return 0");
         return 0;
     }
 }
@@ -131,10 +129,8 @@ void mover_a_ready(t_pcb_kernel* pcb) {
 }
 
 int eliminar_pcb_lista(t_list *lista, uint32_t pid) {
-    log_info(LOGGER_KERNEL, "pid a comparar: %d",pid);
     for(int i=0; i < list_size(lista); i++) {
         t_pcb_kernel* pcb_actual = list_get(lista, i);
-        log_info(LOGGER_KERNEL, "PID de PCB: %d",pcb_actual->pid);
         if(pcb_actual->pid == pid){
             list_remove(lista, i);
             return 1;
@@ -267,43 +263,53 @@ void marcar_cpu_libre(int socket_cliente) {
 
 // ALGORITMO COLA NEW
 int intentar_inicializar_proceso_new(bool sus) {
-    pthread_mutex_lock(&mutex_cola_sus_ready);
-    pthread_mutex_lock(&mutex_cola_new);
 
-    if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
+    while(1){
+        pthread_mutex_lock(&mutex_cola_sus_ready);
+        pthread_mutex_lock(&mutex_cola_new);
 
-        t_pcb_kernel* pcb_actual = obtener_proceso_new();
-        if(pcb_actual == NULL) {
-            log_info(LOGGER_KERNEL, "No hay procesos para inicialziar");
+        if(!list_is_empty(cola_new) || !list_is_empty(cola_sus_ready)) {
+
+            t_pcb_kernel* pcb_actual = obtener_proceso_new();
+            if(pcb_actual == NULL) {
+                log_info(LOGGER_KERNEL, "No hay procesos para inicializar");
+                pthread_mutex_unlock(&mutex_cola_new);
+                pthread_mutex_unlock(&mutex_cola_sus_ready);
+                return -1;
+            }
+
+            if(inicializar_proceso(pcb_actual) == 0) {
+                log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
+
             pthread_mutex_unlock(&mutex_cola_new);
             pthread_mutex_unlock(&mutex_cola_sus_ready);
+
             return -1;
-        }
+            }
 
-        if(inicializar_proceso(pcb_actual) == 0) {
-            log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
-        }
+            pthread_mutex_unlock(&mutex_cola_new);
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
 
-        pthread_mutex_unlock(&mutex_cola_new);
-        pthread_mutex_unlock(&mutex_cola_sus_ready);
+            if(esperando_fin_io) {
+                log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
+                esperando_fin_io = false;
+                sem_post(&sem_io);
+                return -1;
+            } else {
+                if(sus) manejar_srt(pcb_actual);
+                intentar_mover_a_execute();
+                
+                if (!general) return 1;
+            }
 
-        if(esperando_fin_io) {
-            log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
-            esperando_fin_io = false;
-            sem_post(&sem_io);
-            return -1;
         } else {
-            if(sus) manejar_srt(pcb_actual);
+            pthread_mutex_unlock(&mutex_cola_new);
+            pthread_mutex_unlock(&mutex_cola_sus_ready);
             intentar_mover_a_execute();
             return 1;
         }
-
-    } else {
-        pthread_mutex_unlock(&mutex_cola_new);
-        pthread_mutex_unlock(&mutex_cola_sus_ready);
-        intentar_mover_a_execute();
-        return 1;
     }
+    
 
 }
 
