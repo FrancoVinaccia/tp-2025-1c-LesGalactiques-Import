@@ -112,6 +112,7 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
             if(se_removio_sus == 1) {
                 sale_del_estado(pcb, SUSP_READY);
             } else {
+                log_error(LOGGER_KERNEL,"entra al primer return 0");
                 return 0;
             }
         }
@@ -121,6 +122,7 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
         mover_a_ready(pcb);
         return 1;
     } else {
+        log_error(LOGGER_KERNEL,"entra al segundo return 0");
         return 0;
     }
 }
