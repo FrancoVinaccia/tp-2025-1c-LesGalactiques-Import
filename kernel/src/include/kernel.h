@@ -85,6 +85,7 @@ extern bool esperando_fin_io;
 extern int rta_interrupcion;
 
 extern bool kernel_terminado;
+extern bool general;
 
 typedef struct {
     t_estado estado;
