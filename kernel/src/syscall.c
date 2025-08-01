@@ -278,10 +278,7 @@ int manejar_fin_io(uint32_t pid, t_io* io) {
 
             ejecutar_io_pcb_bloqueado(io);
 
-            // if(esperando_fin_io) {
-            //     esperando_fin_io = false;
-            //     sem_post(&sem_io);
-            // }
+            intentar_mover_a_execute();
         
             return -1;
         }

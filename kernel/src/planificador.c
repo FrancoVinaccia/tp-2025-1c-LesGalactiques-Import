@@ -150,7 +150,6 @@ bool no_hay_procesos() {
            list_is_empty(cola_sus_ready);
 }
 
-
 void intentar_mover_a_execute() {
     for(int i = 0; i < cant_cpus; i++) {
         t_cpus* cpu_libre = list_get(lista_cpus, i);
