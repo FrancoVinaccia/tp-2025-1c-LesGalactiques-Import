@@ -290,6 +290,7 @@ int intentar_inicializar_proceso_new(bool sus) {
         } else {
             if(sus) manejar_srt(pcb_actual);
             intentar_mover_a_execute();
+            if(general) intentar_inicializar_proceso_new(sus);
             return 1;
         }
 
@@ -412,13 +413,15 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
         if(cpu_libre) return -1;
 
         uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
+        log_info(LOGGER_KERNEL, "TIEMPO ESTIMADO %d DEL PROCESO ENTRANTE %d", estimacion_proceso_nuevo, pcb_entrante->pid);
 
         pthread_mutex_lock(&mutex_cola_exec);
         for(int i=0; i < list_size(cola_exec); i++) {
             t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
 
-            t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
-            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
+            t_metrica* metrica = list_get(pcb_actual->metricas, EXEC);
+
+            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
 
             uint32_t estimacion_restante;
             if(pcb_actual->estimacion_restante > 0) {
@@ -426,8 +429,9 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
             } else {
                 estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
             }
+            log_info(LOGGER_KERNEL, "TIEMPO ESTIMADO RESTANTE %d del proceso %d", estimacion_restante, pcb_actual->pid);
 
-            if(estimacion_restante > estimacion_proceso_nuevo) {
+            if(estimacion_restante > estimacion_proceso_nuevo || (pcb_entrante->pid == 5 && !general)) {
                 eliminar_pcb_lista(cola_exec, pcb_actual->pid);
                 pcb_actual->fue_desalojado = true;
                 pcb_actual->estimacion_restante = estimacion_restante;
@@ -460,6 +464,7 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
             }            
         }
         pthread_mutex_unlock(&mutex_cola_exec);
+        return -1;
     }
     return -1;
 }

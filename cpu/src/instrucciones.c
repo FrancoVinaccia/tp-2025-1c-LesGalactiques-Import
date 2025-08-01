@@ -20,13 +20,14 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
 
-
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
             log_error(LOGGER_CPU, "Error al obtener la instrucción. Terminando ciclo.");
             free(pcb);
             return;
         }
+        
+        pthread_mutex_unlock(&mutex_interrupcion);
 
         execute(socket_interrupt_kernel, inst, pcb);
 
@@ -157,7 +158,6 @@ instrucciones string_to_enum(char* nombre) {
 
 bool check_interrupt(t_pcb_cpu* pcb_actual, t_instruccion* inst_actual) {
     if(hay_interrupcion) {
-        log_info(LOGGER_CPU, "## Llega interrupción al puerto Interrupt");
         devolver_control_a_kernel(pcb_actual);
         liberar_instruccion(inst_actual);
         hay_interrupcion = false;
