@@ -380,11 +380,16 @@ void* procesar_conexion_dispatch(void* void_args) {
                 free(init);
 
                 if(pcb_inicializado && general) {
-                    comparar_srt(socket_cliente, pcb, pcb_inicializado);
-                } else {
-                    enviar_proceso_cpu(socket_cliente, pcb);
+                    int desalojo = manejar_srt(pcb_inicializado);
+                    if(desalojo == 1) {
+                        if(!esta_en_lista(pcb->pid, cola_exec)) {
+                            log_info(LOGGER_KERNEL, "El proceso que hizo INIT_PROC fue desalojado");
+                            break;
+                        }
+                    }
                 }
 
+                enviar_proceso_cpu(socket_cliente, pcb);
                 break;
 
             case SYSCALL_IO:
