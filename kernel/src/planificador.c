@@ -407,6 +407,7 @@ uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estim
 }
 
 int manejar_srt(t_pcb_kernel* pcb_entrante) {
+
     if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
         pthread_mutex_lock(&mutex_lista_cpus);
         t_cpus* cpu_libre = obtener_cpu_libre();
@@ -470,6 +471,10 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
 }
 
 void comparar_srt(int socket_cpu, t_pcb_kernel* pcb_ejecutando, t_pcb_kernel* pcb_entrante) {
+
+    t_cpus* cpu = obtener_cpu_libre();
+    if(cpu == NULL) {return;}
+
     uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
     if(pcb_entrante->pid == 5) estimacion_proceso_nuevo = 0;
 
