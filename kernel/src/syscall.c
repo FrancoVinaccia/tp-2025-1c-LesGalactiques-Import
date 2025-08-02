@@ -279,7 +279,7 @@ int manejar_fin_io(uint32_t pid, t_io* io) {
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
-            manejar_srt(pcb);
+            int desalojo = manejar_srt(pcb);
 
             ejecutar_io_pcb_bloqueado(io);
 

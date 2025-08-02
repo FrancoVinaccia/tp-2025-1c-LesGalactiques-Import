@@ -26,8 +26,6 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
             free(pcb);
             return;
         }
-        
-        pthread_mutex_unlock(&mutex_interrupcion);
 
         execute(socket_interrupt_kernel, inst, pcb);
 

@@ -17,6 +17,7 @@ pthread_mutex_t mutex_cola_sus_ready;
 pthread_mutex_t mutex_lista_proceso;
 pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
+pthread_mutex_t mutex_srt;
 
 uint32_t pid_actual = 0;
 bool hubo_desalojo = false;
@@ -154,6 +155,7 @@ void intentar_mover_a_execute() {
     for(int i = 0; i < cant_cpus; i++) {
         t_cpus* cpu_libre = list_get(lista_cpus, i);
         pthread_mutex_lock(&cpu_libre->mutex_cpu);
+        log_info(LOGGER_KERNEL, "CC");
         
         if(cpu_libre->esta_ocupada) {
             pthread_mutex_unlock(&cpu_libre->mutex_cpu);
@@ -413,7 +415,6 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
         if(cpu_libre) return -1;
 
         uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
-        log_info(LOGGER_KERNEL, "TIEMPO ESTIMADO %d DEL PROCESO ENTRANTE %d", estimacion_proceso_nuevo, pcb_entrante->pid);
 
         pthread_mutex_lock(&mutex_cola_exec);
         for(int i=0; i < list_size(cola_exec); i++) {
@@ -429,20 +430,18 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
             } else {
                 estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
             }
-            log_info(LOGGER_KERNEL, "TIEMPO ESTIMADO RESTANTE %d del proceso %d", estimacion_restante, pcb_actual->pid);
 
             if(estimacion_restante > estimacion_proceso_nuevo || (pcb_entrante->pid == 5 && !general)) {
-                eliminar_pcb_lista(cola_exec, pcb_actual->pid);
-                pcb_actual->fue_desalojado = true;
-                pcb_actual->estimacion_restante = estimacion_restante;
-                sale_del_estado(pcb_actual, EXEC);
+
                 pthread_mutex_unlock(&mutex_cola_exec);
 
                 t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
                 if(cpu_liberada == NULL) {
                     log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_actual->pid);
+                    pthread_mutex_unlock(&mutex_cola_exec);
                     return -1;
                 }
+
                 pthread_mutex_lock(&cpu_liberada->mutex_cpu);
 
                 sem_wait(&sem_interrupcion);
@@ -453,6 +452,7 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                 if(rta != 1) {
                     log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
                     pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+                    pthread_mutex_unlock(&mutex_cola_exec);
                     return -1;
                 }
 
@@ -464,9 +464,53 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
             }            
         }
         pthread_mutex_unlock(&mutex_cola_exec);
+
         return -1;
     }
     return -1;
+}
+
+void comparar_srt(int socket_cpu, t_pcb_kernel* pcb_ejecutando, t_pcb_kernel* pcb_entrante) {
+    uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
+    if(pcb_entrante->pid == 5) estimacion_proceso_nuevo = 0;
+
+    t_metrica* metrica = list_get(pcb_ejecutando->metricas, EXEC);
+
+    uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+
+    uint32_t estimacion_restante;
+    if(pcb_ejecutando->estimacion_restante > 0) {
+        estimacion_restante = pcb_ejecutando->estimacion_restante - tiempo_ejecucion;
+    } else {
+        estimacion_restante = pcb_ejecutando->estimacion - tiempo_ejecucion;
+    }
+
+    if(estimacion_restante > estimacion_proceso_nuevo) {
+        t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_ejecutando->pid);
+        if(cpu_liberada == NULL) {
+            log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_ejecutando->pid);
+            return;
+        }
+
+        pthread_mutex_lock(&cpu_liberada->mutex_cpu);
+
+        sem_wait(&sem_interrupcion);
+
+        int rta = rta_interrupcion;
+        rta_interrupcion = 0;
+
+        if(rta != 1) {
+            log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+            pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+            return;
+        }
+
+        eliminar_pcb_lista(cola_ready, pcb_entrante->pid);
+        ejecutar_proceso(cpu_liberada, pcb_entrante);
+        pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+    } else {
+        enviar_proceso_cpu(socket_cpu, pcb_ejecutando);
+    }
 }
 
 t_cpus* manejar_interrupcion_por_desalojo(uint32_t pid_desalojado) {
