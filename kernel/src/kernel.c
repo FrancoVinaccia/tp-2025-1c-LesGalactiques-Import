@@ -401,9 +401,7 @@ void* procesar_conexion_dispatch(void* void_args) {
                 syscall_io(io);
 
                 marcar_cpu_libre(socket_cliente);
-                log_info(LOGGER_KERNEL, "AA");
                 intentar_mover_a_execute();
-                log_info(LOGGER_KERNEL, "BB");
                 break;
 
             case SYSCALL_MEMORY_DUMP:
@@ -518,6 +516,14 @@ void* procesar_conexion_interrupt(void* void_args) {
                 sem_post(&sem_interrupcion);
      
                 free(devolver_control);        
+                break;
+
+            case RTA_DESALOJO:
+                int rta = recibir_entero(socket_cliente);
+
+                rta_interrupcion = rta;
+
+                sem_post(&sem_interrupcion);
                 break;
 
             default:

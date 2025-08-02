@@ -154,8 +154,8 @@ bool no_hay_procesos() {
 void intentar_mover_a_execute() {
     for(int i = 0; i < cant_cpus; i++) {
         t_cpus* cpu_libre = list_get(lista_cpus, i);
+
         pthread_mutex_lock(&cpu_libre->mutex_cpu);
-        log_info(LOGGER_KERNEL, "CC");
         
         if(cpu_libre->esta_ocupada) {
             pthread_mutex_unlock(&cpu_libre->mutex_cpu);
@@ -250,16 +250,16 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
 }
 
 void marcar_cpu_libre(int socket_cliente) {
-    pthread_mutex_lock(&mutex_lista_cpus);
     for(int i=0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu = list_get(lista_cpus, i);
         if(cpu->socket_cpu_dispatch == socket_cliente) {
+            pthread_mutex_lock(&cpu->mutex_cpu);
             cpu->esta_ocupada = false;
+            pthread_mutex_unlock(&cpu->mutex_cpu);
             log_info(LOGGER_KERNEL, "Se marco como libre a la cpu %s", cpu->nombre);
             break;
         }
     }
-    pthread_mutex_unlock(&mutex_lista_cpus);
 }
 
 // ALGORITMO COLA NEW
@@ -438,7 +438,6 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                 t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
                 if(cpu_liberada == NULL) {
                     log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_actual->pid);
-                    pthread_mutex_unlock(&mutex_cola_exec);
                     return -1;
                 }
 
@@ -450,7 +449,7 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                 rta_interrupcion = 0;
 
                 if(rta != 1) {
-                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    log_info(LOGGER_KERNEL, "El proceso %d hizo una syscall antes que se pueda desalojar", pcb_actual->pid);
                     pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
                     pthread_mutex_unlock(&mutex_cola_exec);
                     return -1;
