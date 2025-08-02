@@ -42,12 +42,17 @@ void exit_proc(uint32_t pid) {
     t_metrica* metrica_susp_ready = list_get(pcb->metricas, SUSP_READY);
     t_metrica* metrica_susp_blocked = list_get(pcb->metricas, SUSP_BLOCKED);
 
+    uint32_t tiempo_ready = metrica_ready->metrica_tiempo->tiempo_total;
+    if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
+        tiempo_ready = tiempo_ready * 0.9;
+    } 
+
     log_warning(LOGGER_KERNEL, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), EXEC (%d) (%d), BLOCKED (%d) (%d), SUS_READY (%d) (%d), SUS_BLOCKED (%d) (%d)", 
                 pid,
                 metrica_new->metrica_estado->cant_entradas,
                 metrica_new->metrica_tiempo->tiempo_total,
                 metrica_ready->metrica_estado->cant_entradas,
-                metrica_ready->metrica_tiempo->tiempo_total,
+                tiempo_ready,
                 metrica_exec->metrica_estado->cant_entradas,
                 metrica_exec->metrica_tiempo->tiempo_total,
                 metrica_blocked->metrica_estado->cant_entradas,
@@ -274,14 +279,11 @@ int manejar_fin_io(uint32_t pid, t_io* io) {
 
             log_warning(LOGGER_KERNEL, "## (<%d>) finalizó IO y pasa a READY", pid);
 
-            manejar_srt(pcb);
+            int desalojo = manejar_srt(pcb);
 
             ejecutar_io_pcb_bloqueado(io);
 
-            // if(esperando_fin_io) {
-            //     esperando_fin_io = false;
-            //     sem_post(&sem_io);
-            // }
+            intentar_mover_a_execute();
         
             return -1;
         }

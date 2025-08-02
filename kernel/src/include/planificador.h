@@ -19,6 +19,8 @@ extern pthread_mutex_t mutex_lista_proceso;
 extern pthread_mutex_t mutex_lista_cpus;
 extern pthread_mutex_t mutex_pid;
 
+extern pthread_mutex_t mutex_srt;
+
 extern uint32_t pid_actual;
 extern bool hubo_desalojo;
 
@@ -50,6 +52,7 @@ t_pcb_kernel* obtener_proceso_sjf();
 t_pcb_kernel* obtener_proceso_pmcp();
 uint32_t calcular_estimacion_proxima(uint32_t, uint32_t);
 int manejar_srt(t_pcb_kernel*);
+void comparar_srt(int, t_pcb_kernel*, t_pcb_kernel*);
 
 bool esta_en_lista(uint32_t, t_list*);
 

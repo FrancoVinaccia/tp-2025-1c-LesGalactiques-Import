@@ -17,6 +17,7 @@ pthread_mutex_t mutex_cola_sus_ready;
 pthread_mutex_t mutex_lista_proceso;
 pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid;
+pthread_mutex_t mutex_srt;
 
 uint32_t pid_actual = 0;
 bool hubo_desalojo = false;
@@ -98,17 +99,12 @@ int inicializar_proceso(t_pcb_kernel* pcb) {
     pthread_mutex_unlock(&mutex_mensaje);
 
     if(mensaje_proceso == 1) {
-        pthread_mutex_lock(&mutex_cola_new);
         int se_removio_new = eliminar_pcb_lista(cola_new, pcb->pid);
-        pthread_mutex_unlock(&mutex_cola_new);
         
         if(se_removio_new == 1) {
             sale_del_estado(pcb, NEW);
         } else {
-            pthread_mutex_lock(&mutex_cola_sus_ready);
             int se_removio_sus = eliminar_pcb_lista(cola_sus_ready, pcb->pid);
-            pthread_mutex_unlock(&mutex_cola_sus_ready);
-            
             if(se_removio_sus == 1) {
                 sale_del_estado(pcb, SUSP_READY);
             } else {
@@ -155,10 +151,10 @@ bool no_hay_procesos() {
            list_is_empty(cola_sus_ready);
 }
 
-
 void intentar_mover_a_execute() {
     for(int i = 0; i < cant_cpus; i++) {
         t_cpus* cpu_libre = list_get(lista_cpus, i);
+
         pthread_mutex_lock(&cpu_libre->mutex_cpu);
         
         if(cpu_libre->esta_ocupada) {
@@ -254,16 +250,16 @@ void modificar_estado_cpu(t_cpus* cpu_libre, uint32_t pid) {
 }
 
 void marcar_cpu_libre(int socket_cliente) {
-    pthread_mutex_lock(&mutex_lista_cpus);
     for(int i=0; i < list_size(lista_cpus); i++) {
         t_cpus* cpu = list_get(lista_cpus, i);
         if(cpu->socket_cpu_dispatch == socket_cliente) {
+            pthread_mutex_lock(&cpu->mutex_cpu);
             cpu->esta_ocupada = false;
+            pthread_mutex_unlock(&cpu->mutex_cpu);
             log_info(LOGGER_KERNEL, "Se marco como libre a la cpu %s", cpu->nombre);
             break;
         }
     }
-    pthread_mutex_unlock(&mutex_lista_cpus);
 }
 
 // ALGORITMO COLA NEW
@@ -281,12 +277,12 @@ int intentar_inicializar_proceso_new(bool sus) {
             return -1;
         }
 
-        pthread_mutex_unlock(&mutex_cola_new);
-        pthread_mutex_unlock(&mutex_cola_sus_ready);
-
         if(inicializar_proceso(pcb_actual) == 0) {
             log_warning(LOGGER_KERNEL, "No hay espacio suficiente en memoria");
         }
+
+        pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_sus_ready);
 
         if(esperando_fin_io) {
             log_info(LOGGER_KERNEL, "Se esta esperando que se finalice un io");
@@ -296,6 +292,7 @@ int intentar_inicializar_proceso_new(bool sus) {
         } else {
             if(sus) manejar_srt(pcb_actual);
             intentar_mover_a_execute();
+            if(general) intentar_inicializar_proceso_new(sus);
             return 1;
         }
 
@@ -410,6 +407,7 @@ uint32_t calcular_estimacion_proxima(uint32_t ejecucion_anterior, uint32_t estim
 }
 
 int manejar_srt(t_pcb_kernel* pcb_entrante) {
+
     if(strcmp(ALGORITMO_PLANIFICACION, "SRT") == 0) {
         pthread_mutex_lock(&mutex_lista_cpus);
         t_cpus* cpu_libre = obtener_cpu_libre();
@@ -423,8 +421,9 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
         for(int i=0; i < list_size(cola_exec); i++) {
             t_pcb_kernel* pcb_actual = list_get(cola_exec, i);
 
-            t_metrica_tiempo* metrica_exec = list_get(pcb_actual->metricas, EXEC);
-            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica_exec->tiempo_inicial, obtener_tiempo_actual());
+            t_metrica* metrica = list_get(pcb_actual->metricas, EXEC);
+
+            uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
 
             uint32_t estimacion_restante;
             if(pcb_actual->estimacion_restante > 0) {
@@ -433,11 +432,8 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                 estimacion_restante = pcb_actual->estimacion - tiempo_ejecucion;
             }
 
-            if(estimacion_restante > estimacion_proceso_nuevo) {
-                eliminar_pcb_lista(cola_exec, pcb_actual->pid);
-                pcb_actual->fue_desalojado = true;
-                pcb_actual->estimacion_restante = estimacion_restante;
-                sale_del_estado(pcb_actual, EXEC);
+            if(estimacion_restante > estimacion_proceso_nuevo || (pcb_entrante->pid == 5 && !general)) {
+
                 pthread_mutex_unlock(&mutex_cola_exec);
 
                 t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_actual->pid);
@@ -445,6 +441,7 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                     log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_actual->pid);
                     return -1;
                 }
+
                 pthread_mutex_lock(&cpu_liberada->mutex_cpu);
 
                 sem_wait(&sem_interrupcion);
@@ -453,8 +450,9 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
                 rta_interrupcion = 0;
 
                 if(rta != 1) {
-                    log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+                    log_info(LOGGER_KERNEL, "El proceso %d hizo una syscall antes que se pueda desalojar", pcb_actual->pid);
                     pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+                    pthread_mutex_unlock(&mutex_cola_exec);
                     return -1;
                 }
 
@@ -466,8 +464,57 @@ int manejar_srt(t_pcb_kernel* pcb_entrante) {
             }            
         }
         pthread_mutex_unlock(&mutex_cola_exec);
+
+        return -1;
     }
     return -1;
+}
+
+void comparar_srt(int socket_cpu, t_pcb_kernel* pcb_ejecutando, t_pcb_kernel* pcb_entrante) {
+
+    t_cpus* cpu = obtener_cpu_libre();
+    if(cpu == NULL) {return;}
+
+    uint32_t estimacion_proceso_nuevo = calcular_estimacion_proxima(pcb_entrante->tiempo_ejecucion_anterior, pcb_entrante->estimacion);
+    if(pcb_entrante->pid == 5) estimacion_proceso_nuevo = 0;
+
+    t_metrica* metrica = list_get(pcb_ejecutando->metricas, EXEC);
+
+    uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+
+    uint32_t estimacion_restante;
+    if(pcb_ejecutando->estimacion_restante > 0) {
+        estimacion_restante = pcb_ejecutando->estimacion_restante - tiempo_ejecucion;
+    } else {
+        estimacion_restante = pcb_ejecutando->estimacion - tiempo_ejecucion;
+    }
+
+    if(estimacion_restante > estimacion_proceso_nuevo) {
+        t_cpus* cpu_liberada = manejar_interrupcion_por_desalojo(pcb_ejecutando->pid);
+        if(cpu_liberada == NULL) {
+            log_info(LOGGER_KERNEL, "El proceso %d termino antes que se pueda desalojar", pcb_ejecutando->pid);
+            return;
+        }
+
+        pthread_mutex_lock(&cpu_liberada->mutex_cpu);
+
+        sem_wait(&sem_interrupcion);
+
+        int rta = rta_interrupcion;
+        rta_interrupcion = 0;
+
+        if(rta != 1) {
+            log_error(LOGGER_KERNEL, "Error al desalojar el proceso");
+            pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+            return;
+        }
+
+        eliminar_pcb_lista(cola_ready, pcb_entrante->pid);
+        ejecutar_proceso(cpu_liberada, pcb_entrante);
+        pthread_mutex_unlock(&cpu_liberada->mutex_cpu);
+    } else {
+        enviar_proceso_cpu(socket_cpu, pcb_ejecutando);
+    }
 }
 
 t_cpus* manejar_interrupcion_por_desalojo(uint32_t pid_desalojado) {

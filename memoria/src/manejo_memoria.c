@@ -18,6 +18,7 @@ bool hay_espacio_libre(int tamanio) {
     int frames_necesarios = (int) ceil(tamanio / (double)TAM_PAGINA);
     int cant_max_paginas = (int) pow(ENTRADAS_POR_TABLA, CANTIDAD_NIVELES - 1) * ENTRADAS_POR_TABLA;
 
+    log_info(LOGGER_MEMORIA, "Proceso con tamanio %d, necesita %d frames y hay %d frames disponibles", tamanio, frames_necesarios, frames_libres);
     if (frames_necesarios <= frames_libres && frames_necesarios <= cant_max_paginas) {
         return true;
     } else {
@@ -229,7 +230,7 @@ void inicializar_memoria_usuario() {
         list_add(frames_memoria, frame);
     }
     frames_libres = cant_frames;
-    log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d", TAM_MEMORIA);
+    log_info(LOGGER_MEMORIA, "Memoria de Usuario inicializada con tamanio: %d y %d frames", TAM_MEMORIA, cant_frames);
 }
 
 void actualizar_contenido_pagina(t_tlb_a_actualizar* tlb) {

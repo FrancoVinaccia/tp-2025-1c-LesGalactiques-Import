@@ -150,6 +150,7 @@ void iniciar_kernel() {
     pthread_mutex_init(&mutex_pid, NULL);
     pthread_mutex_init(&mutex_cola_sus_ready, NULL);
     pthread_mutex_init(&mutex_lista_ios, NULL);
+    pthread_mutex_init(&mutex_srt, NULL);
 }
 
 void iniciar_conexiones() {
@@ -388,7 +389,6 @@ void* procesar_conexion_dispatch(void* void_args) {
                     }
                 }
 
-                enviar_proceso_cpu(socket_cliente, pcb);
                 break;
 
             case SYSCALL_IO:
@@ -491,23 +491,29 @@ void* procesar_conexion_interrupt(void* void_args) {
                 t_memory_dump* devolver_control = recibir_memory_dump(socket_cliente); //se llama t_memory_dump porque tiene la misma estructura que cuando se le manda un dump (pid y pc)
                 log_warning(LOGGER_KERNEL, "## (<%d>) - Desalojado por algoritmo %s", devolver_control->pid, ALGORITMO_PLANIFICACION);
 
-                // eliminar_pcb_lista(cola_exec, devolver_control->pid);
+                eliminar_pcb_lista(cola_exec, devolver_control->pid);
 
                 t_pcb_kernel* pcb_desalojado = obtener_proceso(devolver_control->pid);
 
+                t_metrica* metrica = list_get(pcb_desalojado->metricas, EXEC);
+                uint32_t tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
+
                 pcb_desalojado->pc = devolver_control->pc;
+                if(pcb_desalojado->fue_desalojado) {
+                    if(pcb_desalojado->estimacion_restante - tiempo_ejecucion < 0) {
+                        pcb_desalojado->estimacion_restante = 0;
+                    } else {
+                        pcb_desalojado->estimacion_restante = pcb_desalojado->estimacion_restante - tiempo_ejecucion;
+                    }
+                } else {
+                    if(pcb_desalojado->estimacion - tiempo_ejecucion < 0) {
+                        pcb_desalojado->estimacion_restante = 0;
+                    } else {
+                        pcb_desalojado->estimacion_restante = pcb_desalojado->estimacion - tiempo_ejecucion;
+                    }
+                }
                 pcb_desalojado->fue_desalojado = true;
                 sale_del_estado(pcb_desalojado, EXEC);
-
-                t_metrica* metrica = list_get(pcb_desalojado->metricas, EXEC);
-                int tiempo_ejecucion = calcular_dif_tiempos(metrica->metrica_tiempo->tiempo_inicial, obtener_tiempo_actual());
-                int estimacion_restante = pcb_desalojado->estimacion - tiempo_ejecucion;
-                if(estimacion_restante < 0) {
-                    pcb_desalojado->estimacion_restante = 0;
-                } else {
-                    pcb_desalojado->estimacion_restante = estimacion_restante;
-                }
-                
                 mover_a_ready(pcb_desalojado);
 
                 rta_interrupcion = 1;
@@ -658,6 +664,7 @@ void destruir_semaforos_y_mutexs() {
     pthread_mutex_destroy(&mutex_pid);
     pthread_mutex_destroy(&mutex_cola_sus_ready);
     pthread_mutex_destroy(&mutex_lista_ios);
+    pthread_mutex_destroy(&mutex_srt);
 
     log_info(LOGGER_KERNEL, "Se destruyeron los mutex y semaforos");
 }

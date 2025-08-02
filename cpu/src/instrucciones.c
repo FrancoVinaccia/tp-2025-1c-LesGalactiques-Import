@@ -20,7 +20,6 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
     pthread_mutex_unlock(&mutex_interrupcion);
     while(1) {
 
-
         t_instruccion* inst = fetch(pcb->pid, pcb->pc);
         if (!inst) {
             log_error(LOGGER_CPU, "Error al obtener la instrucción. Terminando ciclo.");
@@ -32,6 +31,13 @@ void ejecutar_ciclo_instruccion(t_pcb_cpu* pcb) {
 
         pthread_mutex_lock(&mutex_syscall);
         if(hay_syscall) {
+            pthread_mutex_lock(&mutex_interrupcion);
+            if(hay_interrupcion) {
+                hay_interrupcion = false;
+                enviar_respuesta(socket_interrupt_kernel, LOGGER_CPU, RTA_DESALOJO, 0);
+            }
+            pthread_mutex_unlock(&mutex_interrupcion);
+
             pthread_mutex_unlock(&mutex_syscall);
             log_warning(LOGGER_CPU, "Ocurrio una syscall");
             liberar_instruccion(inst);
@@ -157,7 +163,6 @@ instrucciones string_to_enum(char* nombre) {
 
 bool check_interrupt(t_pcb_cpu* pcb_actual, t_instruccion* inst_actual) {
     if(hay_interrupcion) {
-        log_info(LOGGER_CPU, "## Llega interrupción al puerto Interrupt");
         devolver_control_a_kernel(pcb_actual);
         liberar_instruccion(inst_actual);
         hay_interrupcion = false;
